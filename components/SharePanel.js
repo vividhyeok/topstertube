@@ -16,7 +16,7 @@ export default function SharePanel({ payload }) {
     const longUrl = `${origin}${localPath('/')}?d=${encodeURIComponent(payload)}`;
     const shortUrl = short?.payload === payload ? `${origin}${localPath(short.path)}` : '';
     const url = shortUrl || longUrl;
-    const imageUrl = `${origin}/api/share-card?format=square&lang=${locale}&d=${encodeURIComponent(payload)}`;
+    const imageUrl = `${origin}/api/share-card?format=square&lang=${locale}&v=2&d=${encodeURIComponent(payload)}`;
     async function copy(text) {
         try { await navigator.clipboard.writeText(text); setMessage(t("복사했습니다.")); }
         catch { setMessage(t("복사 권한이 없습니다. 주소를 길게 눌러 직접 복사해주세요.")); }

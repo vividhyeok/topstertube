@@ -7,7 +7,18 @@ import featuredAlbums from '../../lib/featuredAlbums.json';
 
 const demo = ['sBzrzS1Ag_g', 'fJ9rUzIMcZQ', '4NRXx6U8ABQ', 'hTWKbfoikeg', 'kJQP7kiw5Fk', '09R8_2nJtjg', 'bo_efYhYU2A', 'rYEDA3JcQqw', 'dQw4w9WgXcQ'];
 const markPath = path.join(process.cwd(), 'public/brand/wordmark-v3.png');
+const fontPath = path.join(process.cwd(), 'public/fonts/WantedSansExport.ttf');
 const orange = '#ff6330';
+async function renderLabel(text, { x, y, size = 20, color = '#eeede9', spacing = 0, align = 'start' }) {
+    // SVG system-font fallback is unavailable on the deployment image. Render
+    // text with an explicitly bundled font instead of relying on host fonts.
+    const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const { data, info } = await sharp({ text: {
+        text: `<span foreground="${color}" letter_spacing="${Math.round(spacing * 1024)}">${escaped}</span>`,
+        font: `Wanted Sans Variable ${size}`, fontfile: fontPath, rgba: true, dpi: 72,
+    } }).png().toBuffer({ resolveWithObject: true });
+    return { input: data, left: Math.round(align === 'end' ? x - info.width : x), top: y - size };
+}
 let featuredImage;
 async function renderFeatured() {
     if (!featuredImage) featuredImage = Promise.all(featuredAlbums.map(async (album, index) => ({
@@ -35,19 +46,21 @@ export default async function handler(req, res) {
         const grid = await sharp(raw).resize(gridSize, gridSize, { fit: 'contain', background: '#171717' }).png().toBuffer();
         const mark = await sharp(await fs.readFile(markPath)).resize({ width: 250 }).png().toBuffer();
         const top = format === 'story' ? 150 : 58;
-        const typography = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-            <style>text{font-family:Arial,Helvetica,sans-serif;fill:#eeede9}.mono{font-family:monospace;font-size:20px;letter-spacing:2px}</style>
-            
-            <text class="mono" x="${format === 'wide' ? 64 : width - 64}" y="${format === 'wide' ? 423 : top + 29}" text-anchor="${format === 'wide' ? 'start' : 'end'}" style="fill:${orange}">${String(count).padStart(2, '0')} TRACKS</text>
-            ${format !== 'square' ? `<text x="64" y="${format === 'wide' ? 258 : 342}" font-size="${format === 'wide' ? 76 : 84}" font-weight="600" letter-spacing="-4">your music.</text><text x="64" y="${format === 'wide' ? 340 : 432}" font-size="${format === 'wide' ? 76 : 84}" font-weight="600" letter-spacing="-4">your order.</text>` : ''}
-            <text class="mono" x="64" y="${format === 'wide' ? 522 : height - 85}" style="fill:#aaa">${format === 'story' ? 'MAKE IT YOURS. PRESS PLAY.' : 'COLLECT. ARRANGE. PLAY.'}</text>
-            <text class="mono" x="64" y="${format === 'wide' ? 563 : height - 48}" style="fill:${orange}">topstertube.vercel.app</text>
-            <path d="M64 ${format === 'wide' ? 136 : top + 76}H${format === 'wide' ? 564 : width - 64}" stroke="#555"/>
-        </svg>`;
+        const labels = await Promise.all([
+            renderLabel(`${String(count).padStart(2, '0')} TRACKS`, { x: format === 'wide' ? 64 : width - 64, y: format === 'wide' ? 423 : top + 29, color: orange, spacing: 2, align: format === 'wide' ? 'start' : 'end' }),
+            ...(format === 'square' ? [] : [
+                renderLabel('your music.', { x: 64, y: format === 'wide' ? 258 : 342, size: format === 'wide' ? 76 : 84, spacing: -4 }),
+                renderLabel('your order.', { x: 64, y: format === 'wide' ? 340 : 432, size: format === 'wide' ? 76 : 84, spacing: -4 }),
+            ]),
+            renderLabel(format === 'story' ? 'MAKE IT YOURS. PRESS PLAY.' : 'COLLECT. ARRANGE. PLAY.', { x: 64, y: format === 'wide' ? 522 : height - 85, color: '#aaa', spacing: 2 }),
+            renderLabel('topstertube.vercel.app', { x: 64, y: format === 'wide' ? 563 : height - 48, color: orange, spacing: 2 }),
+        ]);
+        const rule = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><path d="M64 ${format === 'wide' ? 136 : top + 76}H${format === 'wide' ? 564 : width - 64}" stroke="#555"/></svg>`;
         // Typography and logo remain outside the collection, preserving every cover.
         const output = await sharp({ create: { width, height, channels: 3, background: '#171717' } }).composite([
             { input: grid, left: gridLeft, top: gridTop },
-            { input: Buffer.from(typography), left: 0, top: 0 },
+            { input: Buffer.from(rule), left: 0, top: 0 },
+            ...labels,
             { input: mark, left: 64, top },
         ]).png().toBuffer();
         res.setHeader('Content-Type', 'image/png');
