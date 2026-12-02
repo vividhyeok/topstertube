@@ -16,6 +16,7 @@ export default function Editor({ initialData }) {
     const [tracks, setTracks] = useState(initialData?.links || []);
     const [layout, setLayout] = useState(initialData?.theme === 'mosaic' ? 'mosaic' : initialData?.theme === 'classic' ? 'classic' : `${initialData?.w || 3}x${initialData?.h || 3}`);
     const [input, setInput] = useState('');
+    const [append, setAppend] = useState(false);
     const [status, setStatus] = useState('');
     const [ready, setReady] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -90,6 +91,15 @@ export default function Editor({ initialData }) {
         if (target < 0 || target >= next.length) return;
         [next[index], next[target]] = [next[target], next[index]]; change(next);
     }
+    function replaceTracks(next) {
+        setUndo({ tracks, layout, composition });
+        setTracks(next); setComposition(null); setLayout('mosaic');
+        setSelected(null); setArranging(false); setAppend(false);
+    }
+    function restoreUndo() {
+        setTracks(undo.tracks); setLayout(undo.layout); setComposition(undo.composition || null);
+        setSelected(null); setUndo(null); setAppend(false);
+    }
     function positionCover(index, x, y, size) {
         const next = placeCover(used, composition, index, x, y, size);
         if (!next) { setStatus(t('이 위치에는 배치할 수 없습니다. 다른 위치나 작은 크기를 선택해주세요.')); return; }
@@ -144,12 +154,13 @@ export default function Editor({ initialData }) {
                     poll = setInterval(() => { const list = helperPlayer.current?.getPlaylist?.(); if (list?.length) finish(list.filter(id => /^[A-Za-z0-9_-]{11}$/.test(id))); }, 250);
                     timeout = setTimeout(() => finish(null, new Error(t("목록에 접근할 수 없습니다. 비공개·YouTube 자동 믹스·지역 제한 목록일 수 있습니다. 공개/미등록 목록 또는 개별 영상 링크를 넣어주세요."))), 15000);
                 });
-                const existing = tracks.filter(Boolean);
+                const existing = append ? tracks.filter(Boolean) : [];
                 if (existing.length + ids.length > MAX_TRACKS) { setStatus(t("최대 {{0}}곡까지 담을 수 있습니다. {{1}}곡을 재생목록에서 삭제한 뒤 다시 가져와주세요. 기존 탑스터는 유지됩니다.", MAX_TRACKS, existing.length + ids.length - MAX_TRACKS)); return; }
                 const available = MAX_TRACKS - existing.length;
                 const selected = ids.slice(0, Math.max(0, available));
-                change([...existing, ...selected.map(id => ({ id, t: 0 }))], true);
-                setStatus(t("{{0}}곡 중 {{1}}곡을 추가했습니다.{{2}}", ids.length, selected.length, '')); setInput('');
+                const next = [...existing, ...selected.map(id => ({ id, t: 0 }))];
+                if (append) change(next, true); else replaceTracks(next);
+                setStatus(append ? t("{{0}}곡 중 {{1}}곡을 추가했습니다.{{2}}", ids.length, selected.length, '') : t('{{0}}곡으로 교체했습니다.', selected.length)); setInput(''); setAppend(false);
             } catch (error) { setStatus(error.message || t("목록을 불러오지 못했습니다.")); }
             finally { helperPlayer.current?.destroy?.(); helperPlayer.current = null; cleanupImport.current = null; setBusy(false); }
             return;
@@ -157,15 +168,17 @@ export default function Editor({ initialData }) {
         const values = input.split(/\s+/).filter(Boolean);
         const parsed = values.map(parseVideo);
         if (!values.length || parsed.some(v => !v)) { setStatus(t("YouTube 영상 링크 또는 영상 ID를 확인해주세요. 여러 링크는 줄바꿈으로 구분하세요.")); return; }
-        if (tracks.filter(Boolean).length + parsed.length > MAX_TRACKS) { setStatus(t("최대 {{0}}곡까지 담을 수 있습니다. {{1}}곡을 삭제하거나 입력에서 뺀 뒤 다시 추가해주세요.", MAX_TRACKS, tracks.filter(Boolean).length + parsed.length - MAX_TRACKS)); return; }
-        const next = [...tracks]; let added = 0;
+        const existing = append ? tracks.filter(Boolean) : [];
+        if (existing.length + parsed.length > MAX_TRACKS) { setStatus(t("최대 {{0}}곡까지 담을 수 있습니다. {{1}}곡을 삭제하거나 입력에서 뺀 뒤 다시 추가해주세요.", MAX_TRACKS, existing.length + parsed.length - MAX_TRACKS)); return; }
+        const next = [...existing]; let added = 0;
         for (const track of parsed) {
             let index = next.findIndex(v => !v);
             if (index < 0) index = next.length;
             if (index >= MAX_TRACKS) break;
             next[index] = track; added++;
         }
-        change(next, true); setInput(''); setStatus(t("{{0}}곡을 추가했습니다.{{1}}", added, ''));
+        if (append) change(next, true); else replaceTracks(next);
+        setInput(''); setAppend(false); setStatus(append ? t("{{0}}곡을 추가했습니다.{{1}}", added, '') : t('{{0}}곡으로 교체했습니다.', added));
     }
     return <main className="studio">
         <header className="site-header"><a className="wordmark" href={localPath("/")}>topster<span>tube</span><i /></a><nav><a href={localPath("/help")}>{t("사용법")}</a><a href={localPath("/privacy")}>{t("개인정보")}</a><LanguageSwitch /></nav></header>
@@ -174,10 +187,12 @@ export default function Editor({ initialData }) {
                 <form onSubmit={add} className="quick-import">
                     <label htmlFor="music-input">{t("YouTube 링크")}</label>
                     <textarea ref={inputRef} id="music-input" value={input} onChange={e => setInput(e.target.value)} placeholder={t("플레이리스트 또는 영상 링크 붙여넣기")} rows={2} disabled={busy} aria-describedby="import-status" />
-                    <div className="button-row"><button className="primary import-button" aria-label={busy ? t("불러오는 중…") : t("+ 음악 추가")} disabled={busy || !input.trim()} type="submit"><Icon name="plus" /><span>{busy ? t("불러오는 중…") : t("가져오기")}</span></button>{!used && <button type="button" disabled={busy} className="text-button" onClick={() => { change(demo.map(id => ({ id, t: 0 })), true); setStatus(t("샘플을 넣었습니다. 표지를 눌러 편집해보세요.")); }}>{t("샘플로 시작하기")}</button>}</div>
+                    <div className="button-row"><button className="primary import-button" aria-label={busy ? t("불러오는 중…") : t("+ 음악 추가")} disabled={busy || !input.trim()} type="submit"><Icon name="plus" /><span>{busy ? t("불러오는 중…") : used && !append ? t('새 목록으로 교체') : t("가져오기")}</span></button>{used > 0 && <button type="button" className="icon-button" aria-label={t('전체 삭제')} title={t('전체 삭제')} disabled={busy} onClick={() => { replaceTracks([]); setInput(''); setStatus(t('목록을 비웠습니다. 실행 취소로 복구할 수 있습니다.')); }}><Icon name="trash" /></button>}{!used && <button type="button" disabled={busy} className="text-button" onClick={() => { change(demo.map(id => ({ id, t: 0 })), true); setStatus(t("샘플을 넣었습니다. 표지를 눌러 편집해보세요.")); }}>{t("샘플로 시작하기")}</button>}</div>
+                    {used > 0 && <label className="import-option"><input type="checkbox" checked={append} disabled={busy} onChange={event => setAppend(event.target.checked)} />{t('기존 목록에 추가')}</label>}
                 </form>
                 <div ref={helper} className="import-player" hidden={!busy} />
                 <p id="import-status" className="status-message" role="status">{status}</p>
+                {!used && undo && <button className="text-button" onClick={restoreUndo}><Icon name="undo" />{t('실행 취소')}</button>}
             </div>
             {!used && <figure className="hero-example"><div className="example-grid">{demo.map((id, i) => <img key={id} src={`https://img.youtube.com/vi/${id}/mqdefault.jpg`} alt={t("{{0}}번 예시 음악 표지", i + 1)} />)}</div><figcaption>{t("모으고, 순서를 정하고, 함께 듣고.")}</figcaption></figure>}
         </section>
@@ -191,7 +206,7 @@ export default function Editor({ initialData }) {
                     setStatus(t("{{0}} · {{1}}곡을 모두 담았습니다.", t(option.label), next.length));
                 }}><Icon name={option.value === "mosaic" ? "mosaic" : "grid"} /><strong>{t(option.label)}</strong><span>{t(option.detail)}</span></button>)}</div>
                 <p className="muted">{t("모양을 바꿔도 모든 곡이 유지됩니다.")}</p></>}
-                <div className="editor-tools"><span className="muted">{ready ? saved ? t("이 기기에 저장됨") : t("자동 저장 불가") : t("작업 불러오는 중")}</span><button className="icon-button" aria-label={t("실행 취소")} title={t("실행 취소")} disabled={!undo || busy} onClick={() => { setTracks(undo.tracks); setLayout(undo.layout); setComposition(undo.composition || null); setUndo(null); }}><Icon name="undo" /></button></div>
+                <div className="editor-tools"><span className="muted">{ready ? saved ? t("이 기기에 저장됨") : t("자동 저장 불가") : t("작업 불러오는 중")}</span><button className="icon-button" aria-label={t("실행 취소")} title={t("실행 취소")} disabled={!undo || busy} onClick={restoreUndo}><Icon name="undo" /></button></div>
                 <details className="track-details"><summary>{t("곡 목록 편집")}</summary><ol className="edit-tracks">{tracks.map((track, index) => track && <li key={`${index}-${track.id}`}>
                     <span className="track-number">{String(index + 1).padStart(2,'0')}</span><img src={`https://img.youtube.com/vi/${track.id}/default.jpg`} alt="" loading="lazy" />
                     <a href={`https://www.youtube.com/watch?v=${track.id}`} target="_blank" rel="noopener noreferrer" title={metadata[track.id]?.title || track.id}>{metadata[track.id]?.title || track.id}</a>

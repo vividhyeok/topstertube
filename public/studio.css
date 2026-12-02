@@ -244,3 +244,5 @@ button.icon-button, a.icon-button { width: 44px; height: 44px; min-height: 44px;
  .sheet { border-bottom: 0; }
 }
 @media (min-width:851px) and (hover:hover) { .editor-grid { width: min(100%, calc(100svh - 300px)); margin: auto; } }
+.quick-import .import-option { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 8px 0 0; color: #aaa; font-size: 14px; }
+.import-option input { width: 18px; height: 18px; margin: 0; accent-color: #eee; }

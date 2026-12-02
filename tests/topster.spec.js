@@ -203,6 +203,7 @@ test('over-limit playlists are rejected intact with an exact removal count', asy
         } };
     });
     await page.goto('/?edit=1&d=' + encodeURIComponent(payload));
+    await page.getByLabel('기존 목록에 추가', { exact: true }).check();
     await page.getByLabel('YouTube 링크').fill('https://www.youtube.com/playlist?list=PL1234567890');
     await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
     await expect(page.getByText(/최대 49곡까지/)).toContainText('2곡을 재생목록에서 삭제');
@@ -367,4 +368,31 @@ test('preview supports pointer drag on desktop and actual touch drag on mobile',
     expect(moved.x).toBeGreaterThan(source.x);
     expect(moved.y).toBeGreaterThan(source.y);
     await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('playlist replacement avoids accumulation and clear all can be undone', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.YT = { Player: function(host, options) {
+            const player = { cuePlaylist() {}, getPlaylist() { return Array(20).fill('dQw4w9WgXcQ'); }, destroy() { host.remove(); } };
+            setTimeout(() => options.events.onReady({ target: player }), 10); return player;
+        } };
+    });
+    await page.goto('/ko');
+    for (let i = 0; i < 2; i++) {
+        await page.getByLabel('YouTube 링크').fill('https://music.youtube.com/playlist?list=PL1234567890');
+        await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
+        await expect(page.locator('.edit-tracks li')).toHaveCount(20);
+        await expect(page.getByLabel('기존 목록에 추가', { exact: true })).not.toBeChecked();
+    }
+    await page.getByLabel('기존 목록에 추가', { exact: true }).check();
+    await page.getByLabel('YouTube 링크').fill('jfKfPfyJRdk');
+    await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(21);
+    await page.getByRole('button', { name: '전체 삭제', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(0);
+    await page.getByRole('button', { name: '실행 취소', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(21);
+    await page.getByLabel('YouTube 링크').fill('jfKfPfyJRdk');
+    await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(1);
 });

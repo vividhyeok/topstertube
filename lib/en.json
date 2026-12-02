@@ -240,5 +240,10 @@
   "곡 수가 바뀌어 자동 배치로 다시 정리했습니다.": "The track count changed. The automatic layout was restored.",
   "가져오기": "Import",
   "감상하기": "Listen",
-  "곡 목록 편집": "Edit track list"
+  "곡 목록 편집": "Edit track list",
+  "새 목록으로 교체": "Replace playlist",
+  "기존 목록에 추가": "Add to existing playlist",
+  "전체 삭제": "Clear all",
+  "목록을 비웠습니다. 실행 취소로 복구할 수 있습니다.": "Playlist cleared. Use Undo to restore it.",
+  "{{0}}곡으로 교체했습니다.": "Replaced with {{0}} tracks."
 }
