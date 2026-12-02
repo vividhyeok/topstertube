@@ -171,7 +171,7 @@ test('collection views keep one player and reset shared landing to Topster', asy
         expect(dock.x).toBeGreaterThanOrEqual(0);
         expect(dock.y).toBeGreaterThanOrEqual(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        if (width <= 430) await expect(page.locator('.player-header .wordmark')).toBeHidden();
+        await expect(page.locator('.player-header .wordmark')).toBeVisible();
     }
     await page.getByRole('button', { name: '재생 종료', exact: true }).click();
     await expect(page.locator('.player-overlay')).toBeHidden();

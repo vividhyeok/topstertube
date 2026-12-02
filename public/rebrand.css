@@ -181,8 +181,13 @@ textarea::placeholder { color: #9c9c9c; }
 .player-header .button-row { margin: 0; }
 .collection-heading { justify-content: flex-end; margin-top: 16px; margin-bottom: 16px; }
 .view-switch { background: transparent; padding: 0; }
-.view-switch button { min-height: 44px; font-size: 14px; }
-.view-switch button[aria-pressed=true] { border-bottom-color: #b7b7b7; }
+.mobile-collection-count { display: none; }
+.view-switch button { position: relative; isolation: isolate; min-height: 44px; min-width: 0; padding: 0 10px; gap: 6px; font-size: 13px; border: 0; background: transparent; }
+.view-switch button::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; background: #292929; border: 1px solid #404040; border-radius: 3px; }
+.view-switch button[aria-pressed=true] { background: transparent; color: #1b1b1b; }
+.view-switch button[aria-pressed=true]::before { background: #dcdcdc; border-color: #dcdcdc; }
+.view-switch button:focus-visible { outline-color: #dcdcdc; outline-offset: 0; }
+.view-switch svg { width: 16px; height: 16px; }
 .transport.compact-transport { min-height: 60px; padding-top: 7px; padding-bottom: max(7px,env(safe-area-inset-bottom)); flex-wrap: nowrap; gap: 12px; }
 .compact-transport .now-playing { flex: 1; flex-basis: auto; }
 .compact-transport .now-playing .eyebrow { display: none; }
@@ -199,14 +204,15 @@ textarea::placeholder { color: #9c9c9c; }
 .topster-action-stack { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 @media (max-width:850px), (pointer:coarse) and (hover:none) {
     .player-header { min-height: 56px; padding: 4px 12px; flex-wrap: nowrap; gap: 8px; }
-    .player-header .wordmark { display: none; }
-    .player-header .collection-count { font-size: 14px; }
+    .player-header .wordmark { display: inline-flex; flex: none; min-height: 44px; }
+    .player-header .collection-count { display: none; }
+    .mobile-collection-count { display: inline; font-size: 12px; white-space: nowrap; margin-right: auto; }
     .player-header .button-row { gap: 4px; }
     .player-header .icon-button { background: transparent; border-color: transparent; }
     .player-header .language-code { background: #191919; }
-    .collection-heading { margin: 8px auto 12px; padding: 0 12px; }
-    .view-switch { gap: 4px; }
-    .view-switch button { padding: 6px 8px; font-size: 14px; }
+    .collection-heading { margin: 2px auto 4px; padding: 0 12px; flex-wrap: nowrap; gap: 8px; }
+    .view-switch { gap: 4px; width: auto; }
+    .view-switch button { padding: 0 8px; font-size: 13px; }
     .main-container { padding: 0 12px; }
     .transport.compact-transport { padding-left: 8px; padding-right: 8px; gap: 4px; }
     .compact-transport .now-playing strong { font-size: 13px; white-space: nowrap; }
