@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "TopsterTube",
+  "short_name": "TopsterTube",
+  "description": "플레이리스트를 나만의 탑스터로 만들고 공유하세요.",
+  "lang": "ko",
+  "start_url": "/ko",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#181818",
+  "theme_color": "#181818",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

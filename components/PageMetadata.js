@@ -12,7 +12,13 @@ export default function PageMetadata({ payload }) {
     const canonical = `${SITE}/${locale}${router.asPath === '/' ? '' : router.asPath}`;
     return <Head>
         <link key="brand-icon" rel="icon" type="image/png" sizes="32x32" href="/brand/tt-32.png" />
-        <link key="apple-icon" rel="apple-touch-icon" sizes="180x180" href="/brand/tt-180.png" />
+        <link key="apple-icon" rel="apple-touch-icon" sizes="180x180" href="/brand/app-180.png" />
+        <link key="pwa-manifest" rel="manifest" href={`/manifest-${locale}.webmanifest`} />
+        <meta name="application-name" content="TopsterTube" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="TopsterTube" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta key="og:title" property="og:title" content={title} />
         <meta key="og:description" property="og:description" content={description} />
         <meta key="og:site_name" property="og:site_name" content="TopsterTube" />

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#181818" />
+  <title>TopsterTube — Offline</title>
+  <script>document.documentElement.lang = location.pathname.startsWith('/en') ? 'en' : 'ko';</script>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;background:#181818;color:#eee;font-family:system-ui,sans-serif}main{max-width:500px;min-height:100svh;margin:auto;padding:48px 24px;display:flex;flex-direction:column;justify-content:center}img{width:220px;height:auto;margin-bottom:44px}h1{font-size:28px;line-height:1.4;letter-spacing:-.04em;word-break:keep-all;text-wrap:balance;margin:0 0 18px}p{font-size:16px;line-height:1.8;color:#bbb;margin:0 0 28px}button{align-self:flex-start;min-height:48px;padding:10px 20px;border:0;border-radius:3px;background:#ff6330;color:#181818;font:600 16px system-ui;cursor:pointer}:focus-visible{outline:2px solid #eee;outline-offset:4px}html[lang=ko] [lang=en],html[lang=en] [lang=ko]{display:none}
+  </style>
+</head>
+<body><main>
+  <img src="/brand/wordmark-v3.png" alt="TopsterTube" width="900" height="149" />
+  <h1 lang="ko">인터넷 연결을 확인해주세요.</h1><h1 lang="en">You’re offline.</h1>
+  <p lang="ko">음악을 가져오고 재생하려면 인터넷이 필요합니다. 연결 후 다시 열면 이 브라우저에 저장된 초안을 이어갈 수 있습니다.</p><p lang="en">Importing and playback need an internet connection. Reconnect and reopen the app to continue your saved browser draft.</p>
+  <button type="button" onclick="location.reload()"><span lang="ko">다시 시도</span><span lang="en">Try again</span></button>
+</main></body>
+</html>

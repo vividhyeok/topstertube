@@ -113,6 +113,11 @@ test('player controls reuse one iframe, pause, advance and restore position', as
     await page.goto('/?d=' + encodeURIComponent(payload));
     await page.getByRole('button', { name: '재생', exact: true }).click();
     await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.getByRole('button', { name: '재생', exact: true }).click();
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '일시정지', exact: true }).click();
     await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '다음 곡', exact: true }).click();

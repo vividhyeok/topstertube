@@ -348,3 +348,6 @@ textarea::placeholder { color: #9c9c9c; }
 }
 
 .compact-transport.is-soundcloud .transport-video { height: 166px; }
+
+.info-section > p.info-cache-note { margin-top: 22px; font-size: 14px; color: #aaa; }
+@media(display-mode:standalone) { body { padding-top: env(safe-area-inset-top); } }
