@@ -319,3 +319,32 @@ textarea::placeholder { color: #9c9c9c; }
     .collection-heading .view-switch svg { display: none; }
     .collection-heading .view-switch { gap: 3px; }
 }
+
+.sequence-track > .cover-art, .sequence-ghost > .cover-art { width: 48px; height: 48px; flex: none; }
+@media(max-width:850px) { .sequence-track > .cover-art { width: 44px; height: 44px; } }
+
+.track-details > summary { display: none; }
+@media (max-width:850px), (pointer:coarse) and (hover:none) {
+    .sheet { max-height: 92svh; padding: 16px 20px max(16px,env(safe-area-inset-bottom)); }
+    .sheet-heading { position: sticky; top: -16px; z-index: 2; background: #242424; padding: 8px 0 12px; margin-bottom: 18px; }
+    .selected-track { gap: 12px; }
+    .selected-track > div { width: 52px; height: 52px; }
+    .selected-track .selected-title { font-size: 17px; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .cover-size-picker { margin: 24px 0 18px; }
+    .cover-size-picker > span { font-size: 16px; }
+    .cover-size-picker button { min-height: 64px; padding: 8px 4px; white-space: nowrap; font-size: 20px; font-weight: 550; }
+    .cover-size-picker p { font-size: 14px; line-height: 1.6; color: #bbb; }
+    .track-details { border-top: 1px solid #484848; }
+    .track-details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-size: 16px; list-style: none; cursor: pointer; }
+    .track-details > summary::-webkit-details-marker { display: none; }
+    .track-details > summary::after { content: '+'; font: 20px var(--mono); color: #bbb; }
+    .track-details[open] > summary::after { content: '−'; }
+    .track-details .sheet-field, .track-details legend, .track-details .position-fields label { font-size: 16px; }
+    .track-details input, .track-details select { font-size: 16px; min-height: 48px; }
+    .track-details .sheet-field { margin: 12px 0 20px; }
+    .track-details .position-fields { padding: 12px; margin: 16px 0; }
+    .track-sheet-actions { position: sticky; bottom: -16px; z-index: 1; background: #242424; display: flex; flex-wrap: nowrap; gap: 6px; padding: 12px 0 max(4px,env(safe-area-inset-bottom)); margin-top: 8px; }
+    .track-sheet-actions button { flex: 1; padding: 8px 4px; font-size: 14px; min-height: 48px; }
+}
+
+.compact-transport.is-soundcloud .transport-video { height: 166px; }

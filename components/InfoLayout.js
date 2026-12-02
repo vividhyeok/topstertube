@@ -25,6 +25,6 @@ export default function InfoLayout({ page, title, description, children, noIndex
             <div className="info-intro"><p className="info-eyebrow">{page === 'help' ? 'GUIDE / 01' : page === 'privacy' ? 'PRIVACY / 02' : 'TOPSTERTUBE'}</p><h1>{title}</h1><p>{description}</p></div>
             {children}
         </main>
-        <footer className="studio-footer info-footer"><a href={localPath('/')}>{t('내 탑스터 만들기')}<Icon name="play" size={16} /></a><a href={localPath(page === 'privacy' ? '/help' : '/privacy')}>{t(page === 'privacy' ? '사용법' : '개인정보')}</a><a href="https://github.com/vividhyeok/topstertube/issues" target="_blank" rel="noopener noreferrer">{t('문의·문제 제보')} ↗</a></footer>
+        <footer className="studio-footer info-footer"><a href={localPath('/')}>{t('내 탑스터 만들기')}<Icon name="play" size={16} /></a><a href={localPath(page === 'privacy' ? '/help' : '/privacy')}>{t(page === 'privacy' ? '사용법' : '개인정보')}</a></footer>
     </div>;
 }

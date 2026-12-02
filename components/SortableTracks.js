@@ -1,3 +1,4 @@
+import Cover from './Cover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import Icon from './Icon';
@@ -71,12 +72,12 @@ export default function SortableTracks({ tracks, metadata, disabled, onMove, onE
                 }}><Icon name="grip" /></button>
                 <span className="sequence-number">{String(index + 1).padStart(2, '0')}</span>
                 <button className="sequence-track" onClick={() => onEdit(index)} disabled={disabled} aria-label={t('{{0}}번 곡 편집', index + 1)}>
-                    <img src={`https://img.youtube.com/vi/${track.id}/mqdefault.jpg`} width="48" height="48" alt="" loading="lazy" />
+                    <Cover id={track.id} src={metadata[track.id]?.artwork} alt="" />
                     <span><strong>{metadata[track.id]?.title || track.id}</strong>{metadata[track.id]?.author && <small>{metadata[track.id].author}</small>}</span>
                 </button>
                 <button className="icon-button sequence-edit" onClick={() => onEdit(index)} aria-label={t('{{0}}번 곡 설정', index + 1)} title={t('편집')}><Icon name="edit" size={17} /></button>
             </li>)}
         </ol>
-        {moving && <div className="sequence-ghost" style={{ top: drag.y }} aria-hidden="true"><Icon name="grip" /><img src={`https://img.youtube.com/vi/${moving.id}/mqdefault.jpg`} alt="" /><strong>{metadata[moving.id]?.title || moving.id}</strong></div>}
+        {moving && <div className="sequence-ghost" style={{ top: drag.y }} aria-hidden="true"><Icon name="grip" /><Cover id={moving.id} src={metadata[moving.id]?.artwork} alt="" /><strong>{metadata[moving.id]?.title || moving.id}</strong></div>}
     </div>;
 }

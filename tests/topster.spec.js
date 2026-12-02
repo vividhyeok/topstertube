@@ -1,12 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const payload = 'v1:g2x1:dQw4w9WgXcQ~1q.jfKfPfyJRdk';
 
+async function openTrackSettings(page) {
+    const details = page.locator('.track-details');
+    if (await details.count() && await details.getAttribute('open') === null) await details.locator('summary').click();
+}
+
 async function openImport(page) {
-    if (!await page.getByLabel('YouTube 링크', { exact: true }).isVisible()) await page.getByRole('button', { name: '음악 가져오기', exact: true }).click();
+    if (!await page.getByLabel('음악 링크', { exact: true }).isVisible()) await page.getByRole('button', { name: '음악 가져오기', exact: true }).click();
 }
 async function fillMusic(page, value) {
     await openImport(page);
-    await page.getByLabel('YouTube 링크', { exact: true }).fill(value);
+    await page.getByLabel('음악 링크', { exact: true }).fill(value);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -21,6 +26,7 @@ test('edit, reorder, undo, restore draft and retain start time in player', async
     await fillMusic(page, 'https://youtu.be/dQw4w9WgXcQ?t=1m2s\nhttps://music.youtube.com/watch?v=jfKfPfyJRdk');
     await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
     await page.getByRole('button', { name: '1번 곡 편집', exact: true }).click();
+    await openTrackSettings(page);
     await expect(page.getByLabel('1번 곡 시작 시간 (초)')).toHaveValue('62');
     await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.getByRole('tab', { name: '곡 순서', exact: true }).click();
@@ -31,6 +37,7 @@ test('edit, reorder, undo, restore draft and retain start time in player', async
     await page.reload();
     await expect(page.locator('.edit-tracks li')).toHaveCount(2);
     await page.getByRole('button', { name: '1번 곡 편집', exact: true }).click();
+    await openTrackSettings(page);
     await expect(page.getByLabel('1번 곡 시작 시간 (초)')).toHaveValue('62');
     await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.getByRole('link', { name: '내 탑스터 재생하기' }).click();
@@ -38,6 +45,7 @@ test('edit, reorder, undo, restore draft and retain start time in player', async
     expect(new URL(page.url()).searchParams.get('d')).toBe('v1:m:dQw4w9WgXcQ~1q.jfKfPfyJRdk');
     await page.getByRole('link', { name: '편집', exact: true }).click();
     await page.getByRole('button', { name: '1번 곡 편집', exact: true }).click();
+    await openTrackSettings(page);
     await expect(page.getByLabel('1번 곡 시작 시간 (초)')).toHaveValue('62');
 });
 
@@ -50,6 +58,7 @@ test('sharing automatically creates a short link, with original link fallback', 
     expect(requests).toBe(1);
     await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.getByRole('button', { name: '1번 곡 편집', exact: true }).click();
+    await openTrackSettings(page);
     await page.getByLabel('1번 곡 시작 시간 (초)').fill('12');
     await page.getByRole('button', { name: '닫기', exact: true }).click();
     await page.route('**/api/shorten', route => route.fulfill({ status: 503, json: { error: '저장소 연결 오류' } }));
@@ -96,7 +105,8 @@ test('player controls reuse one iframe, pause, advance and restore position', as
         window.YT = { Player: function(host, options) {
             const frame = document.createElement('iframe'); frame.title = 'YouTube test player'; host.replaceWith(frame);
             let state = 1, time = options.playerVars.start || 0;
-            const player = { playVideo() { state = 1; options.events.onStateChange({ data: 1 }); }, pauseVideo() { state = 2; options.events.onStateChange({ data: 2 }); }, stopVideo() { state = 0; }, getPlayerState() { return state; }, getCurrentTime() { return time; }, getDuration() { return 240; }, seekTo(t) { time = t; }, loadVideoById(v) { time = v.startSeconds; player.playVideo(); }, destroy() { frame.remove(); } };
+            window.lastPlayerStart = time;
+            const player = { playVideo() { state = 1; options.events.onStateChange({ data: 1 }); }, pauseVideo() { state = 2; options.events.onStateChange({ data: 2 }); }, stopVideo() { state = 0; }, getPlayerState() { return state; }, getCurrentTime() { return window.playbackTime ?? time; }, getDuration() { return 240; }, seekTo(t) { time = t; }, loadVideoById(v) { time = v.startSeconds; player.playVideo(); }, destroy() { frame.remove(); } };
             setTimeout(() => options.events.onReady({ target: player }), 10); return player;
         } };
     });
@@ -108,11 +118,13 @@ test('player controls reuse one iframe, pause, advance and restore position', as
     await page.getByRole('button', { name: '다음 곡', exact: true }).click();
     await expect(page.locator('.player-host iframe')).toHaveCount(1);
     await expect(page.locator('#track-list li').nth(1)).toContainText('▶');
+    await page.evaluate(() => { window.playbackTime = 73; });
     await expect.poll(async () => page.evaluate(() => JSON.parse(sessionStorage.getItem('topstertube:playback') || '{}').index)).toBe(1);
     await page.reload();
-    await expect(page.getByRole('button', { name: '이어듣기', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '이어듣기', exact: true }).click();
+    await expect(page.getByRole('button', { name: '이어듣기', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: '재생', exact: true }).click();
     await expect(page.locator('#track-list li').nth(1)).toContainText('▶');
+    await expect.poll(() => page.evaluate(() => window.lastPlayerStart)).toBe(73);
     const size = await page.locator('.player-overlay').boundingBox();
     expect(size.width).toBeGreaterThanOrEqual(200);
     expect(size.height).toBeGreaterThanOrEqual(200);
@@ -189,6 +201,7 @@ test('touch sheet moves to any position, undo restores, Escape restores focus', 
     await cover.click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
+    await openTrackSettings(page);
     await page.getByLabel('이동할 순서').selectOption('1');
     await expect(sheet).toHaveAttribute('aria-label', '2번 곡 편집');
     await page.getByRole('button', { name: '닫기', exact: true }).click();
@@ -265,7 +278,7 @@ for (const width of [320, 360, 390, 430]) {
     test(`layout and controls stay within ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
         await page.goto('/');
-        await expect(page.getByLabel('YouTube 링크')).toBeVisible();
+        await expect(page.getByLabel('음악 링크')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await page.getByRole('button', { name: '샘플로 시작하기', exact: true }).click();
         await page.getByRole('button', { name: '1번 곡 편집', exact: true }).click();
@@ -335,12 +348,12 @@ test('English routes cover creation, touch editing, sharing and help', async ({ 
 test('English limit errors and 320px controls remain readable', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/en');
-    await page.getByLabel('YouTube link', { exact: true }).fill(Array(50).fill('dQw4w9WgXcQ').join('\n'));
+    await page.getByLabel('Music link', { exact: true }).fill(Array(50).fill('dQw4w9WgXcQ').join('\n'));
     await page.getByRole('button', { name: '+ Add music', exact: true }).click();
     await expect(page.getByText(/up to 49 tracks/)).toContainText('Remove 1 track');
     await expect(page.locator('.edit-tracks li')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(await page.getByLabel('YouTube link', { exact: true }).evaluate(x => parseFloat(getComputedStyle(x).fontSize))).toBeGreaterThanOrEqual(16);
+    expect(await page.getByLabel('Music link', { exact: true }).evaluate(x => parseFloat(getComputedStyle(x).fontSize))).toBeGreaterThanOrEqual(16);
 });
 
 test('new mosaic payloads are accepted and legacy rectangular PNGs still export', async ({ request }) => {
@@ -512,7 +525,7 @@ test('new topster starts empty without erasing a draft and saves after import', 
     await page.evaluate(value => localStorage.setItem('topstertube:draft:v1', value), payload);
     await page.getByRole('link', { name: '새 탑스터 만들기', exact: true }).click();
     await expect(page).toHaveURL(/new=1/);
-    await expect(page.getByLabel('YouTube 링크', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeVisible();
     await expect(page.locator('.edit-tracks li')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('topstertube:draft:v1'))).toBe(payload);
     await fillMusic(page, 'https://youtu.be/dQw4w9WgXcQ');

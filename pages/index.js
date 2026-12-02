@@ -6,7 +6,9 @@ import Icon from '../components/Icon';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import Head from 'next/head';
-import { loadYouTubeApi, fetchTrackMetadata } from '../lib/youtube';
+import { loadYouTubeApi } from '../lib/youtube';
+import { fetchMusicMetadata, musicUrl } from '../lib/music';
+import { isSoundCloudId, loadSoundCloudPlayerApi, cachedSoundCloudMetadata } from '../lib/soundcloud';
 import Editor from '../components/Editor';
 import SharePanel from '../components/SharePanel';
 import Sheet from '../components/Sheet';
@@ -84,6 +86,7 @@ function PlayerContent({ initialPayload }) {
     const overlayRef = useRef(null);
     const playerSlotRef = useRef(null);
     const playerRef = useRef(null);
+    const playerProviderRef = useRef(null);
     const bufferingTimerRef = useRef(null);
     const bufferingRetryRef = useRef({});
     const activeIdxRef = useRef(activeIdx);
@@ -109,6 +112,15 @@ function PlayerContent({ initialPayload }) {
         } else setActiveIdx(idx);
     };
 
+    const playOrResume = () => {
+        if (activeIdx !== null) { togglePlay(activeIdx); return; }
+        if (resume && links[resume.index]) {
+            resumeTimeRef.current = resume.time;
+            setActiveIdx(resume.index);
+            setResume(null);
+        } else setActiveIdx(links.findIndex(Boolean));
+    };
+
     const advanceNext = useCallback(() => {
         const cur = activeIdxRef.current;
         const list = linksRef.current;
@@ -121,7 +133,7 @@ function PlayerContent({ initialPayload }) {
         }
         if (repeatRef.current && list.some(Boolean)) {
             const first = list.findIndex(Boolean);
-            if (first === cur) playerRef.current?.seekTo?.(list[first].t, true);
+            if (first === cur) { playerRef.current?.seekTo?.(list[first].t, true); playerRef.current?.playVideo?.(); }
             else setActiveIdx(first);
         } else setActiveIdx(null);
         return false;
@@ -164,7 +176,7 @@ function PlayerContent({ initialPayload }) {
         const link = links[activeIdx];
         if (link && typeof MediaMetadata !== 'undefined') session.metadata = new MediaMetadata({
             title: metadata[link.id]?.title || link.id, artist: metadata[link.id]?.author || 'TopsterTube',
-            artwork: [{ src: `https://img.youtube.com/vi/${link.id}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }],
+            artwork: isSoundCloudId(link.id) ? metadata[link.id]?.artwork ? [{ src: metadata[link.id].artwork }] : [] : [{ src: `https://img.youtube.com/vi/${link.id}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }],
         });
         else session.metadata = null;
         session.playbackState = activeIdx === null ? 'none' : playing ? 'playing' : 'paused';
@@ -207,13 +219,14 @@ function PlayerContent({ initialPayload }) {
         const code = Number(event?.data);
         const unavailable = [100, 101, 150].includes(code);
         const failedIdx = activeIdxRef.current;
+        const soundcloud = isSoundCloudId(linksRef.current[failedIdx]?.id);
         if (code === 153) {
             setPlaybackStatus({ message: t("YouTube에서 이 브라우저의 재생을 허용하지 않았습니다. 아래 YouTube 링크로 열어주세요."), canRetry: true });
             return;
         }
         failedTracks.current.add(failedIdx);
         setPlaybackStatus({
-            message: code === 100 ? t("삭제되었거나 비공개인 영상입니다. 다음 곡으로 넘어갑니다.") : unavailable ? t("이 영상은 외부 사이트 재생이 제한되어 있습니다. 다음 곡으로 넘어갑니다.") : t("YouTube 재생 오류가 발생해 다음 곡으로 넘어갑니다."),
+            message: soundcloud ? t('SoundCloud에서 재생할 수 없는 곡입니다. 다음 곡을 확인합니다.') : code === 100 ? t("삭제되었거나 비공개인 영상입니다. 다음 곡으로 넘어갑니다.") : unavailable ? t("이 영상은 외부 사이트 재생이 제한되어 있습니다. 다음 곡으로 넘어갑니다.") : t("YouTube 재생 오류가 발생해 다음 곡으로 넘어갑니다."),
         });
         window.setTimeout(() => {
             if (activeIdxRef.current !== failedIdx) return;
@@ -305,7 +318,7 @@ function PlayerContent({ initialPayload }) {
         let cancelled = false;
 
         mapLimit(videoIds, 6, async (videoId) => {
-            const data = await fetchTrackMetadata(videoId, controller.signal);
+            const data = await fetchMusicMetadata(videoId, controller.signal);
             return [videoId, data];
         }).then((entries) => {
             if (!cancelled) setMetadata(Object.fromEntries(entries));
@@ -334,6 +347,13 @@ function PlayerContent({ initialPayload }) {
 
         const link = links[activeIdx];
         if (!link) return undefined;
+        const provider = isSoundCloudId(link.id) ? 'soundcloud' : 'youtube';
+        if (playerProviderRef.current && playerProviderRef.current !== provider) {
+            playerRef.current?.destroy?.();
+            playerRef.current = null;
+            playerSlotRef.current?.replaceChildren();
+        }
+        playerProviderRef.current = provider;
         const startSeconds = resumeTimeRef.current ?? link.t;
         resumeTimeRef.current = null;
         setProgress({ time: startSeconds, duration: 0 });
@@ -341,7 +361,7 @@ function PlayerContent({ initialPayload }) {
         let cancelled = false;
         positionOverlay();
 
-        loadYouTubeApi().then((YT) => {
+        (provider === 'soundcloud' ? loadSoundCloudPlayerApi() : loadYouTubeApi()).then((YT) => {
             if (cancelled || !YT || !overlayRef.current) return;
             positionOverlay();
 
@@ -366,7 +386,7 @@ function PlayerContent({ initialPayload }) {
                         events: {
                             onReady: (e) => {
                                 const latest = linksRef.current[activeIdxRef.current];
-                                if (!latest) { e.target.stopVideo(); return; }
+                                if (!latest || isSoundCloudId(latest.id) !== (provider === 'soundcloud')) { e.target.stopVideo(); return; }
                                 if (latest.id !== link.id) { e.target.loadVideoById({ videoId: latest.id, startSeconds: latest.t }); return; }
                                 try { e.target.playVideo(); } catch (error) {
                                     setPlaybackStatus({ message: t("재생을 시작하려면 한 번 더 눌러주세요."), canRetry: true });
@@ -374,13 +394,17 @@ function PlayerContent({ initialPayload }) {
                             },
                             onStateChange: handlePlayerStateChange,
                             onError: handlePlaybackError,
+                            onMetadata: (sound) => {
+                                const id = `sc!${sound.id}`;
+                                if (activeIdxRef.current !== null && linksRef.current[activeIdxRef.current]?.id === id) setMetadata(current => ({ ...current, [id]: cachedSoundCloudMetadata(id) || current[id] }));
+                            },
                             onAutoplayBlocked: () => {
                                 setPlaybackStatus({ message: t("브라우저가 자동 재생을 차단했습니다."), canRetry: true });
                             },
                         },
                     });
                 } catch (error) {
-                    setPlaybackStatus({ message: t("YouTube 플레이어를 만들지 못했습니다."), canRetry: true });
+                    setPlaybackStatus({ message: t("플레이어를 만들지 못했습니다."), canRetry: true });
                 }
             } else {
                 try {
@@ -390,7 +414,7 @@ function PlayerContent({ initialPayload }) {
                 }
             }
         }).catch(() => {
-            if (!cancelled) setPlaybackStatus({ message: t("YouTube 플레이어를 불러오지 못했습니다."), canRetry: true });
+            if (!cancelled) setPlaybackStatus({ message: t("플레이어를 불러오지 못했습니다."), canRetry: true });
         });
 
         return () => { cancelled = true; };
@@ -493,7 +517,7 @@ function PlayerContent({ initialPayload }) {
                 {playbackStatus && (
                     <div className="playback-status" role="status" aria-live="polite">
                         <span>{playbackStatus.message}</span>
-                        {activeIdx !== null && <a className="status-youtube-link" href={`https://www.youtube.com/watch?v=${links[activeIdx].id}`} target="_blank" rel="noopener noreferrer">YouTube ↗</a>}
+                        {activeIdx !== null && <a className="status-youtube-link" href={musicUrl(links[activeIdx].id, metadata[links[activeIdx].id])} target="_blank" rel="noopener noreferrer">{isSoundCloudId(links[activeIdx].id) ? 'SoundCloud' : 'YouTube'} ↗</a>}
                         {(playbackStatus.canRetry || playbackStatus.canSkip) && (
                             <span className="playback-status-actions">
                                 {playbackStatus.canRetry && <button type="button" onClick={retryCurrent}>{t("다시 시도")}</button>}
@@ -503,12 +527,11 @@ function PlayerContent({ initialPayload }) {
                     </div>
                 )}
             </div>
-            <section className={`transport compact-transport ${view === 'player' ? 'is-player' : ''}`} aria-label={t("재생 컨트롤")}><div ref={dockRef} className="transport-video" hidden={activeIdx === null || view === 'player'} />
+            <section className={`transport compact-transport ${view === 'player' ? 'is-player' : ''} ${isSoundCloudId(links[activeIdx]?.id) ? 'is-soundcloud' : ''}`} aria-label={t("재생 컨트롤")}><div ref={dockRef} className="transport-video" hidden={activeIdx === null || view === 'player'} />
                 <div className="now-playing"><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : t("표지를 누르고 취향을 들어보세요")}</strong>{activeIdx !== null && metadata[links[activeIdx]?.id]?.author && <span className="now-playing-artist">{metadata[links[activeIdx].id].author}</span>}</div>
-                <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label={t("이전 곡")}><Icon name="previous" /></button><button className="primary" aria-label={playing ? t("일시정지") : t("재생")} disabled={!links.some(Boolean)} onClick={() => activeIdx === null ? setActiveIdx(links.findIndex(Boolean)) : togglePlay(activeIdx)}><Icon name={playing ? "pause" : "play"} size={22} /></button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label={t("다음 곡")}><Icon name="next" /></button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label={t("전체 반복")}><Icon name="repeat" /></button></div>
+                <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label={t("이전 곡")}><Icon name="previous" /></button><button className="primary" aria-label={playing ? t("일시정지") : t("재생")} disabled={!links.some(Boolean)} onClick={playOrResume}><Icon name={playing ? "pause" : "play"} size={22} /></button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label={t("다음 곡")}><Icon name="next" /></button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label={t("전체 반복")}><Icon name="repeat" /></button></div>
                 <label className="seek-control"><span className="sr-only">{t("재생 위치")}</span><input aria-label={t("재생 위치")} type="range" min="0" max={progress.duration || 1} value={Math.min(progress.time, progress.duration || 1)} disabled={!progress.duration || activeIdx === null} onChange={e => { const time = Number(e.target.value); playerRef.current?.seekTo?.(time, true); setProgress(v => ({ ...v, time })); }} /><span>{Math.floor(progress.time / 60)}:{String(Math.floor(progress.time % 60)).padStart(2, '0')}</span></label>
-                {resume && activeIdx === null && <button onClick={() => { resumeTimeRef.current = resume.time; setActiveIdx(resume.index); setResume(null); }}>{t("이어듣기")}</button>}
-                {activeIdx !== null && <a className="youtube-link" href={`https://www.youtube.com/watch?v=${links[activeIdx].id}&t=${Math.floor(progress.time)}`} target="_blank" rel="noopener noreferrer">YouTube ↗</a>}
+                {activeIdx !== null && <a className="youtube-link" href={musicUrl(links[activeIdx].id, metadata[links[activeIdx].id], progress.time)} target="_blank" rel="noopener noreferrer">{isSoundCloudId(links[activeIdx].id) ? 'SoundCloud' : 'YouTube'} ↗</a>}
                 {activeIdx !== null && <button className="stop-playback" aria-label={t("재생 종료")} title={t("재생 종료")} onClick={() => { activeIdxRef.current = null; setActiveIdx(null); playerRef.current?.stopVideo?.(); clearBufferTimer(); setPlaying(false); setPlaybackStatus(null); }}><Icon name="close" /></button>}
             </section>
         </>
@@ -535,7 +558,7 @@ function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, 
 
     return (
         <div ref={cellRef} className={getClassName()} style={placement ? { gridColumn: `${placement.x + 1} / span ${placement.size}`, gridRow: `${placement.y + 1} / span ${placement.size}` } : undefined} onClick={onToggle} role="button" tabIndex={0} aria-pressed={isActive} aria-label={t("{{0}} 재생", title)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
-            <Cover id={link.id} alt={title} priority={index === 0} />
+            <Cover id={link.id} src={metadata?.artwork} alt={title} priority={index === 0} />
         </div>
     );
 }

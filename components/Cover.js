@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import Icon from './Icon';
+import { isSoundCloudId, safeSoundCloudArtwork } from '../lib/soundcloud';
 
 const sources = ['maxresdefault.jpg', 'sddefault.jpg', 'hqdefault.jpg', 'mqdefault.jpg'];
-export default function Cover({ id, alt, priority = false }) {
+export default function Cover({ id, src, alt, priority = false }) {
     const [attempt, setAttempt] = useState({ id, tier: 0, zoom: 1, failed: false });
     const current = attempt.id === id ? attempt : { id, tier: 0, zoom: 1, failed: false };
+    if (isSoundCloudId(id)) return <span className="cover-art">{safeSoundCloudArtwork(src) && !current.failed ? <img src={src} alt={alt} loading={priority ? 'eager' : 'lazy'} decoding="async" onError={() => setAttempt({ ...current, failed: true })} /> : <span className="cover-unavailable" role="img" aria-label={alt}><Icon name="image" /></span>}</span>;
     function fallback() {
         setAttempt({ id, tier: Math.min(sources.length - 1, current.tier + 1), zoom: 1, failed: current.tier === sources.length - 1 });
     }

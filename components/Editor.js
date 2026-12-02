@@ -2,6 +2,7 @@ import featuredAlbums from '../lib/featuredAlbums.json';
 import Cover from './Cover';
 import Brand from './Brand';
 import NewTopsterLink from './NewTopsterLink';
+import TrackSettings from './TrackSettings';
 import SortableTracks from './SortableTracks';
 import Icon from './Icon';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
@@ -9,7 +10,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { decodeTopsterData, encodeTopsterData } from '../lib/topsterPayload';
 import { layoutData, parsePlaylist, parseVideo, suggestLayouts } from '../lib/editor';
-import { loadYouTubeApi, fetchTrackMetadata } from '../lib/youtube';
+import { loadYouTubeApi } from '../lib/youtube';
+import { fetchMusicMetadata } from '../lib/music';
+import { soundCloudUrl, importSoundCloudTracks } from '../lib/soundcloud';
 import SharePanel from './SharePanel';
 import Sheet from './Sheet';
 import { createMosaic, placeCover, orderByPlacement, restoreTrackOrder, MAX_TRACKS } from '../lib/mosaic';
@@ -63,7 +66,7 @@ export default function Editor({ initialData, startFresh = false }) {
         async function worker() {
             while (cursor < ids.length && !controller.signal.aborted) {
                 const id = ids[cursor++];
-                const result = await fetchTrackMetadata(id, controller.signal);
+                const result = await fetchMusicMetadata(id, controller.signal);
                 if (!controller.signal.aborted) setMetadata(current => ({ ...current, [id]: result }));
             }
         }
@@ -231,23 +234,33 @@ export default function Editor({ initialData, startFresh = false }) {
             return;
         }
         const values = input.split(/\s+/).filter(Boolean);
-        const parsed = values.map(parseVideo);
-        if (!values.length || parsed.some(v => !v)) { setStatus(t("YouTube 영상 링크 또는 영상 ID를 확인해주세요. 여러 링크는 줄바꿈으로 구분하세요.")); return; }
         const existing = append ? tracks.filter(Boolean) : [];
-        if (existing.length + parsed.length > MAX_TRACKS) { setStatus(t("최대 {{0}}곡까지 담을 수 있습니다. {{1}}곡을 삭제하거나 입력에서 뺀 뒤 다시 추가해주세요.", MAX_TRACKS, existing.length + parsed.length - MAX_TRACKS)); return; }
-        const next = [...existing]; let added = 0;
-        for (const track of parsed) {
-            let index = next.findIndex(v => !v);
-            if (index < 0) index = next.length;
-            if (index >= MAX_TRACKS) break;
-            next[index] = track; added++;
-        }
-        if (append) change(next, true); else replaceTracks(next);
-        setInput(''); setAppend(false); setImportOpen(false); setStatus(append ? t("{{0}}곡을 추가했습니다.{{1}}", added, '') : t('{{0}}곡으로 교체했습니다.', added));
+        const hasSoundCloud = values.some(value => soundCloudUrl(value));
+        const controller = new AbortController();
+        if (hasSoundCloud) { setBusy(true); setStatus(t('SoundCloud 목록을 불러오는 중…')); cleanupImport.current = () => controller.abort(); }
+        try {
+            const parsed = [];
+            if (!values.length) throw new Error('YouTube 또는 SoundCloud 링크를 확인해주세요.');
+            for (const value of values) {
+                if (soundCloudUrl(value)) parsed.push(...await importSoundCloudTracks(value, helper.current, controller.signal));
+                else {
+                    const track = parseVideo(value);
+                    if (!track) throw new Error('YouTube 또는 SoundCloud 링크를 확인해주세요.');
+                    parsed.push(track);
+                }
+            }
+            if (existing.length + parsed.length > MAX_TRACKS) { setStatus(t('최대 {{0}}곡까지 담을 수 있습니다. {{1}}곡을 삭제하거나 입력에서 뺀 뒤 다시 추가해주세요.', MAX_TRACKS, existing.length + parsed.length - MAX_TRACKS)); return; }
+            const next = [...existing, ...parsed];
+            if (append) change(next, true); else replaceTracks(next);
+            setInput(''); setAppend(false); setImportOpen(false);
+            setStatus(append ? t('{{0}}곡을 추가했습니다.{{1}}', parsed.length, '') : t('{{0}}곡으로 교체했습니다.', parsed.length));
+        } catch (error) { setStatus(t(error.message || '목록을 불러오지 못했습니다.')); }
+        finally { if (hasSoundCloud) { cleanupImport.current = null; setBusy(false); } }
     }
+
     const importForm = <>                <form onSubmit={add} className="quick-import">
-                    <label htmlFor="music-input">{t("YouTube 링크")}</label>
-                    <textarea ref={inputRef} id="music-input" value={input} onChange={e => setInput(e.target.value)} placeholder={t("플레이리스트 또는 영상 링크 붙여넣기")} rows={2} autoFocus={used > 0} disabled={busy} aria-describedby="import-status" />
+                    <label className="sr-only" htmlFor="music-input">{t("음악 링크")}</label>
+                    <textarea ref={inputRef} id="music-input" value={input} onChange={e => setInput(e.target.value)} placeholder={t("유튜브 뮤직 / 사클 플레이리스트 링크 입력")} rows={2} autoFocus={used > 0} disabled={busy} aria-describedby="import-status" />
                     <div className="button-row"><button className="primary import-button" aria-label={busy ? t("불러오는 중…") : t("+ 음악 추가")} disabled={busy || !input.trim()} type="submit"><Icon name="plus" /><span>{busy ? t("불러오는 중…") : used && !append ? t('새 목록으로 교체') : t("가져오기")}</span></button>{!used && <button type="button" disabled={busy} className="text-button" onClick={() => { change(demo.map(id => ({ id, t: 0 })), true); setStatus(t("샘플을 넣었습니다. 표지를 눌러 편집해보세요.")); }}>{t("샘플로 시작하기")}</button>}</div>
                     {used > 0 && <label className="import-option"><input type="checkbox" checked={append} disabled={busy} onChange={event => setAppend(event.target.checked)} />{t('기존 목록에 추가')}</label>}
                 </form>
@@ -257,7 +270,7 @@ export default function Editor({ initialData, startFresh = false }) {
     return <main className="studio">
         <header className="site-header"><Brand href={localPath('/')} /><nav>{used > 0 ? <button className="icon-button" aria-label={t('음악 가져오기')} title={t('음악 가져오기')} onClick={openImport}><Icon name="plus" /></button> : <><a href={localPath('/help')}>{t('사용법')}</a><a href={localPath('/privacy')}>{t('개인정보')}</a></>}<LanguageSwitch /></nav></header>
         {used > 0 && <div className="editor-create-row"><NewTopsterLink /></div>}
-        {!used && <section className="studio-hero"><div className="hero-copy"><h1>{t('플레이리스트를')}<br />{t('탑스터로.')}</h1><p>{t('YouTube · YouTube Music 링크 하나로.')}</p>{importForm}</div><figure className="hero-example"><div className="example-grid">{featuredAlbums.map(album => <a key={album.src} href={album.source} target="_blank" rel="noopener noreferrer" title={`${album.artist} — ${album.title}`}><img src={album.src} alt={`${album.artist} — ${album.title}`} width="600" height="600" /></a>)}</div><figcaption>{t('모으고, 순서를 정하고, 함께 듣고.')}</figcaption></figure></section>}
+        {!used && <section className="studio-hero"><div className="hero-copy"><h1>{t('플레이리스트를')}<br />{t('탑스터로.')}</h1><p>{t('링크 하나로.')}</p>{importForm}</div><figure className="hero-example"><div className="example-grid">{featuredAlbums.map(album => <a key={album.src} href={album.source} target="_blank" rel="noopener noreferrer" title={`${album.artist} — ${album.title}`}><img src={album.src} alt={`${album.artist} — ${album.title}`} width="600" height="600" /></a>)}</div><figcaption>{t('모으고, 순서를 정하고, 함께 듣고.')}</figcaption></figure></section>}
         {used > 0 && <div className="workspace-summary"><span className="workspace-count"><strong>{String(used).padStart(2, '0')}</strong> / {MAX_TRACKS} <span>{t('곡')}</span></span><div className="workspace-actions"><button className="icon-button" aria-label={t('실행 취소')} title={t('실행 취소')} disabled={!undo || busy} onClick={restoreUndo}><Icon name="undo" /></button><button className="icon-button" aria-label={t('다시 실행')} title={t('다시 실행')} disabled={!redoHistory.length || busy} onClick={restoreRedo}><Icon name="redo" /></button><button className="clear-all-button" aria-label={t('전체 삭제')} disabled={busy} onClick={clearAll}><Icon name="trash" size={17} /><span>{t('전체 비우기')}</span></button></div></div>}
         {used > 0 && !importOpen && <p className="workspace-status" role="status">{status}</p>}
 
@@ -279,22 +292,22 @@ export default function Editor({ initialData, startFresh = false }) {
                 {[['canvas', '표지 배치', 'mosaic'], ['sequence', '곡 순서', 'list']].map(([view, label, icon]) => <button key={view} id={`edit-tab-${view}`} role="tab" aria-selected={editorView === view} aria-controls={`edit-panel-${view}`} tabIndex={editorView === view ? 0 : -1} onClick={() => setEditorView(view)} onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const next = event.key === 'Home' ? 'canvas' : event.key === 'End' ? 'sequence' : view === 'canvas' ? 'sequence' : 'canvas'; setEditorView(next); requestAnimationFrame(() => document.getElementById(`edit-tab-${next}`)?.focus()); }}><Icon name={icon} /><span>{t(label)}</span></button>)}
             </div><div id="edit-panel-canvas" role="tabpanel" aria-labelledby="edit-tab-canvas" hidden={editorView !== 'canvas'}>{mosaic && <div className="arrange-tools"><button className="arrange-toggle" aria-pressed={arranging} onClick={() => setArranging(!arranging)}><Icon name="move" /><span>{t('배치 편집')}</span></button><button className="icon-button" aria-label={t("자동 배치로 되돌리기")} title={t("자동 배치로 되돌리기")} disabled={!composition && !originalOrder} onClick={() => { setUndo({ tracks, layout, composition, originalOrder }); if (originalOrder) setTracks(restoreTrackOrder(tracks, originalOrder)); setOriginalOrder(null); setComposition(null); setStatus(t('자동 배치로 되돌렸습니다.')); }}><Icon name="reset" /></button></div>}
                 {arranging && mosaic && <p className="muted">{t('표지를 드래그하거나 눌러 위치와 크기를 바꾸세요.')}</p>}
-                <div ref={canvasRef} className={`editor-grid ${arranging && mosaic ? 'arranging' : ''} ${mosaic ? 'editor-mosaic' : settings.theme === 'classic' ? 'editor-classic' : ''}`} style={{ gridTemplateColumns: `repeat(${mosaic?.side || settings.w}, 1fr)`, ...(mosaic ? { gridTemplateRows: `repeat(${mosaic.side}, 1fr)`, aspectRatio: '1' } : {}) }}>{Array.from({ length: mosaic ? used : settings.capacity }, (_, i) => <button type="button" key={i} onPointerDown={e => startDrag(e, i)} onPointerMove={updateDrag} onPointerUp={finishDrag} onPointerCancel={() => { dragRef.current = null; setDrag(null); }} style={mosaic ? { gridColumn: `${mosaic.tiles[i].x + 1} / span ${mosaic.tiles[i].size}`, gridRow: `${mosaic.tiles[i].y + 1} / span ${mosaic.tiles[i].size}` } : undefined} aria-label={t("{{0}}번 곡 {{1}}", i + 1, tracks[i] ? t('편집') : t('추가'))} className={settings.theme === 'classic' ? i < 10 ? 'tier-large' : i < 22 ? 'tier-medium' : 'tier-small' : ''} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } tracks[i] ? setSelected(i) : openImport(); }}>{tracks[i] ? <Cover id={tracks[i].id} alt={metadata[tracks[i].id]?.title || t("{{0}}번 곡 커버", i + 1)} priority={i === 0} /> : <span>+</span>}</button>)}</div>
+                <div ref={canvasRef} className={`editor-grid ${arranging && mosaic ? 'arranging' : ''} ${mosaic ? 'editor-mosaic' : settings.theme === 'classic' ? 'editor-classic' : ''}`} style={{ gridTemplateColumns: `repeat(${mosaic?.side || settings.w}, 1fr)`, ...(mosaic ? { gridTemplateRows: `repeat(${mosaic.side}, 1fr)`, aspectRatio: '1' } : {}) }}>{Array.from({ length: mosaic ? used : settings.capacity }, (_, i) => <button type="button" key={i} onPointerDown={e => startDrag(e, i)} onPointerMove={updateDrag} onPointerUp={finishDrag} onPointerCancel={() => { dragRef.current = null; setDrag(null); }} style={mosaic ? { gridColumn: `${mosaic.tiles[i].x + 1} / span ${mosaic.tiles[i].size}`, gridRow: `${mosaic.tiles[i].y + 1} / span ${mosaic.tiles[i].size}` } : undefined} aria-label={t("{{0}}번 곡 {{1}}", i + 1, tracks[i] ? t('편집') : t('추가'))} className={settings.theme === 'classic' ? i < 10 ? 'tier-large' : i < 22 ? 'tier-medium' : 'tier-small' : ''} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } tracks[i] ? setSelected(i) : openImport(); }}>{tracks[i] ? <Cover id={tracks[i].id} src={metadata[tracks[i].id]?.artwork} alt={metadata[tracks[i].id]?.title || t("{{0}}번 곡 커버", i + 1)} priority={i === 0} /> : <span>+</span>}</button>)}</div>
                 </div><div id="edit-panel-sequence" role="tabpanel" aria-labelledby="edit-tab-sequence" hidden={editorView !== 'sequence'}><SortableTracks tracks={displayedTracks} metadata={metadata} disabled={busy} onMove={reorderTrack} onEdit={index => setSelected(tracks.indexOf(displayedTracks[index]))} /></div>
                 {used > 0 && <div className="canvas-actions"><a className="listen-link" href={localPath(`/?d=${encodeURIComponent(payload)}`)} aria-label={t("내 탑스터 재생하기")}><Icon name="play" /><span>{t("감상하기")}</span></a><button className="icon-button share-trigger" aria-label={t("공유 / 저장")} title={t("공유 / 저장")} onClick={() => setSharing(true)}><Icon name="share" /></button></div>}
             </aside>
         </div>}
         <footer className="studio-footer"><a href={localPath("/help")}>{t("사용법")}</a><a href="https://music.youtube.com/" target="_blank" rel="noopener noreferrer">{t("YouTube Music에서 플레이리스트 만들기")}</a><a href={localPath("/privacy")}>{t("개인정보")}</a></footer>
-        {drag && <div className="drag-cover" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><img src={`https://img.youtube.com/vi/${tracks[drag.index].id}/mqdefault.jpg`} alt="" /></div>}
+        {drag && <div className="drag-cover" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><Cover id={tracks[drag.index].id} src={metadata[tracks[drag.index].id]?.artwork} alt="" /></div>}
         {used > 0 && importOpen && <Sheet title={t('음악 가져오기')} onClose={() => { cancelledImport.current = true; cleanupImport.current?.(); setImportOpen(false); }}>{importForm}</Sheet>}
         {sharing && <Sheet title={t("탑스터 공유")} onClose={() => setSharing(false)}><SharePanel payload={payload} /></Sheet>}
         {selected !== null && tracks[selected] && <Sheet title={t("{{0}}번 곡 편집", selected + 1)} onClose={() => setSelected(null)}>
-            <div className="selected-track"><div><Cover id={tracks[selected].id} alt="" /></div><p className="selected-title">{metadata[tracks[selected].id]?.title || tracks[selected].id}</p></div>
+            <div className="selected-track"><div><Cover id={tracks[selected].id} src={metadata[tracks[selected].id]?.artwork} alt="" /></div><p className="selected-title">{metadata[tracks[selected].id]?.title || tracks[selected].id}</p></div>
             {editorView === 'canvas' && mosaic && <div className="cover-size-picker"><span>{t('표지 크기')}</span><div role="group" aria-label={t('표지 크기')}>{[1, 2, 3].map(size => <button key={size} type="button" aria-pressed={mosaic.tiles[selected].size === size} onClick={() => positionCover(selected, mosaic.tiles[selected].x, mosaic.tiles[selected].y, size, true)}>{size} × {size}</button>)}</div><p>{t('남은 공간은 다른 표지가 자동으로 채웁니다.')}</p></div>}
-            <label className="sheet-field">{t("시작 시간 (초)")}<input aria-label={t("{{0}}번 곡 시작 시간 (초)", selected + 1)} type="number" min="0" max="86400" value={tracks[selected].t} disabled={busy} onChange={e => { const next = [...tracks]; next[selected] = { ...next[selected], t: Math.max(0, Math.min(86400, Number(e.target.value) || 0)) }; change(next); }} /></label>
+            <TrackSettings><label className="sheet-field">{t("시작 시간 (초)")}<input aria-label={t("{{0}}번 곡 시작 시간 (초)", selected + 1)} type="number" min="0" max="86400" value={tracks[selected].t} disabled={busy} onChange={e => { const next = [...tracks]; next[selected] = { ...next[selected], t: Math.max(0, Math.min(86400, Number(e.target.value) || 0)) }; change(next); }} /></label>
             {editorView === 'canvas' && mosaic && <fieldset className="position-fields"><legend>{t('표지 배치')}</legend><label>{t('행')}<select aria-label={t('표지 행')} value={mosaic.tiles[selected].y} onChange={e => positionCover(selected, mosaic.tiles[selected].x, Number(e.target.value), mosaic.tiles[selected].size)}>{Array.from({ length: mosaic.side }, (_, i) => <option key={i} value={i}>{i + 1}</option>)}</select></label><label>{t('열')}<select aria-label={t('표지 열')} value={mosaic.tiles[selected].x} onChange={e => positionCover(selected, Number(e.target.value), mosaic.tiles[selected].y, mosaic.tiles[selected].size)}>{Array.from({ length: mosaic.side }, (_, i) => <option key={i} value={i}>{i + 1}</option>)}</select></label></fieldset>}
             <label className="sheet-field">{t("순서 이동")}<select aria-label={t("이동할 순서")} value={selected} disabled={busy} onChange={e => { const target = Number(e.target.value); const next = [...tracks]; const [track] = next.splice(selected, 1); next.splice(target, 0, track); change(next); setSelected(target); setStatus(t("{{0}}번으로 이동했습니다.", target + 1)); }}>{tracks.map((_, i) => <option key={i} value={i}>{i + 1}{t("번")}</option>)}</select></label>
-            <div className="button-row"><button disabled={selected === 0 || busy} onClick={() => { move(selected, -1); setSelected(selected - 1); }}>{t("앞으로 이동")}</button><button disabled={selected === tracks.length - 1 || busy} onClick={() => { move(selected, 1); setSelected(selected + 1); }}>{t("뒤로 이동")}</button><button disabled={busy} onClick={() => { change(tracks.filter((_, i) => i !== selected)); setSelected(null); setStatus(t("곡을 삭제했습니다. 실행 취소로 복구할 수 있습니다.")); }}>{t("삭제")}</button></div>
+            </TrackSettings><div className="button-row track-sheet-actions"><button disabled={selected === 0 || busy} onClick={() => { move(selected, -1); setSelected(selected - 1); }}>{t("앞으로 이동")}</button><button disabled={selected === tracks.length - 1 || busy} onClick={() => { move(selected, 1); setSelected(selected + 1); }}>{t("뒤로 이동")}</button><button disabled={busy} onClick={() => { change(tracks.filter((_, i) => i !== selected)); setSelected(null); setStatus(t("곡을 삭제했습니다. 실행 취소로 복구할 수 있습니다.")); }}>{t("삭제")}</button></div>
         </Sheet>}
     </main>;
 }

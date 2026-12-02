@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { createMosaic } from "../../lib/mosaic";
 import { decodeTopsterData, decodeTopsterQueryObject } from "../../lib/topsterPayload";
+import { isSoundCloudId, fetchSoundCloudMetadata, safeSoundCloudArtwork } from '../../lib/soundcloud';
 
 
 const MAX_PIXELS = 12_000_000;
@@ -156,7 +157,7 @@ function validateLayout({ w, h, theme }) {
 async function renderTile({ videoId, coord }) {
     try {
         // Try 16:9 sources to avoid black bars: maxresdefault -> mqdefault
-        const sources = [
+        const sources = isSoundCloudId(videoId) ? [safeSoundCloudArtwork((await fetchSoundCloudMetadata(videoId)).artwork)].filter(Boolean) : [
             `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
             `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
             `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -174,7 +175,7 @@ async function renderTile({ videoId, coord }) {
         const size = Math.round(coord.size);
         const metadata = await sharp(buf).metadata();
         const ratio = metadata.width / metadata.height;
-        const contentHeight = ratio > 1.25 && ratio < 1.45 ? Math.round(metadata.width * 9 / 16) : metadata.height;
+        const contentHeight = !isSoundCloudId(videoId) && ratio > 1.25 && ratio < 1.45 ? Math.round(metadata.width * 9 / 16) : metadata.height;
         const tileBuffer = await sharp(buf).extract({ left: 0, top: Math.floor((metadata.height - contentHeight) / 2), width: metadata.width, height: contentHeight })
             .resize(size, size, { fit: "cover", position: "centre" })
             .modulate({ brightness: 1.02 })
