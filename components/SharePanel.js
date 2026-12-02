@@ -49,11 +49,11 @@ export default function SharePanel({ payload }) {
             setTimeout(() => URL.revokeObjectURL(objectUrl), 10000); setMessage(format === 'story' ? t('스토리 이미지를 저장했습니다. 인스타그램에서 공유 링크 스티커를 추가하세요.') : t('이미지를 저장했습니다.'));
         } catch { setMessage(t("이미지를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.")); }
     }
-    return <section className="share-panel" aria-label={t("공유 및 NFC")}>
+    return <section className="share-panel" aria-label={t("공유 및 저장")}>
         <div className="section-heading"><h2>{t("링크로 함께 듣기")}</h2></div>
         <label htmlFor="share-url">{busy ? t("주소 준비 중") : shortUrl ? t("단축 주소") : t("원본 공유 주소")}</label>
         <input id="share-url" readOnly value={origin && !busy ? url : ''} onFocus={e => e.target.select()} />
-        {!busy && <div className="share-meta"><span>{t("{{0}} bytes · URL 텍스트 기준", new TextEncoder().encode(url).length)}</span><span>{shortUrl ? t("저장된 링크") : t("공유 링크를 만들 수 없습니다. 원본 링크를 대신 사용할 수 있습니다.")}</span></div>}
+        {!busy && <div className="share-meta"><span>{shortUrl ? t("저장된 링크") : t("공유 링크를 만들 수 없습니다. 원본 링크를 대신 사용할 수 있습니다.")}</span></div>}
         <div className="button-row">
             <button className="primary" disabled={busy || !origin} onClick={() => copy(url)}><Icon name="link" /><span>{t("링크 복사")}</span></button>
             <button className="icon-button" aria-label={t("공유")} title={t("공유")} disabled={busy || !origin} onClick={async () => { if (!navigator.share) return copy(url); try { await navigator.share({ title: t("나의 TopsterTube"), url }); } catch (e) { if (e.name !== 'AbortError') setMessage(t("공유 창을 열지 못했습니다. 링크 복사를 이용해주세요.")); } }}><Icon name="share" /></button>
@@ -65,6 +65,5 @@ export default function SharePanel({ payload }) {
             <button className="icon-button" aria-label={t("HTML 복사")} title={t("HTML 복사")} disabled={busy} onClick={() => copy(`<a href="${url}"><img src="${imageUrl}" alt="TopsterTube" style="max-width:100%;height:auto" /></a>`)}><Icon name="code" /></button>
         </div>
         <p className="status-message" role="status">{message}</p>
-        <details><summary>{t("NFC에 기록하는 방법")}</summary><p>{t("단축 주소를 복사한 뒤 NFC 기록 앱에서 ‘URL/웹 주소’로 저장하세요. 태그의 실제 여유 용량에는 NDEF 형식의 추가 공간도 필요합니다. 저장 후 다른 기기로 태그를 읽어 확인하세요.")}</p><p>{t("단축 링크는 현재 곡 목록의 고정된 사본입니다. 수정한 목록은 새 링크로 공유해주세요. 링크를 아는 누구나 열 수 있습니다.")}</p></details>
     </section>;
 }

@@ -480,3 +480,29 @@ test('branded metadata and all share formats are available without client render
         expect(bytes.readUInt32BE(16)).toBe(width); expect(bytes.readUInt32BE(20)).toBe(height);
     }
 });
+
+test('guide, privacy and missing links keep locale and explain sharing clearly', async ({ page }) => {
+    await page.goto('/en/help');
+    await expect(page.locator('.info-nav a[aria-current="page"]')).toHaveText('Help');
+    await page.locator('summary').filter({ hasText: 'How many tracks can I use?' }).click();
+    await expect(page.locator('details[open]')).toContainText('up to 49 tracks');
+    await page.locator('.info-nav').getByRole('link', { name: 'Privacy', exact: true }).click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    await expect(page.getByRole('heading', { name: 'Where does my music list go?' })).toBeVisible();
+    await expect(page.locator('.info-rows')).toContainText('Opening the share panel');
+    await expect(page.locator('.info-rows')).toContainText('no automatic expiry');
+    await expect(page.getByRole('link', { name: 'Google Privacy Policy' })).toHaveAttribute('href', 'https://policies.google.com/privacy');
+    expect((await page.locator('body').innerText()).replace('한', '')).not.toMatch(/[가-힣]/);
+    const missing = await page.goto('/en/s/invalid-code');
+    expect(missing.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'We couldn’t find this topster.' })).toBeVisible();
+    await expect(page.locator('.info-actions a').first()).toHaveAttribute('href', '/en');
+    await page.goto('/ko/help');
+    await expect(page.locator('.info-actions a').first()).toHaveAttribute('href', '/ko');
+    await page.goto('/ko');
+    await page.route('**/api/shorten', route => route.fulfill({ json: { path: '/s/abcdefghijklmnop' } }));
+    await page.getByRole('button', { name: '샘플로 시작하기', exact: true }).click();
+    await page.getByRole('button', { name: '공유 / 저장', exact: true }).click();
+    await expect(page.getByLabel('단축 주소', { exact: true })).toHaveValue(/\/ko\/s\//);
+    await expect(page.locator('.share-panel')).not.toContainText(/NFC|NDEF|bytes/);
+});

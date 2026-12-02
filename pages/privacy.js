@@ -1,64 +1,23 @@
-import Brand from '../components/Brand';
-import { useI18n, LanguageSwitch } from '../lib/i18n';
-import Head from 'next/head';
-
-const privacyRows = [
-    [
-        '자체 저장',
-        'Topstertube는 계정을 요구하지 않습니다. 편집 중인 곡 목록은 브라우저 로컬 저장소에, 마지막 재생 위치는 탭의 세션 저장소에 저장됩니다. 브라우저의 사이트 데이터 삭제로 지울 수 있습니다.',
-    ],
-    [
-        '공유 URL',
-        '원본 URL에는 YouTube 영상 ID, 재생 시작 시점, 레이아웃이 포함됩니다. 단축 주소 만들기를 누르면 같은 정보를 Vercel Blob에 만료 없이 저장합니다. 링크를 아는 누구나 볼 수 있으므로 비공개 자료를 넣지 마세요. 수정본은 새 주소로 저장되며 기존 주소는 유지됩니다. 삭제 요청은 GitHub 저장소 이슈를 통해 해당 주소와 함께 보내주세요.',
-    ],
-    [
-        '확장 프로그램',
-        '확장 프로그램에서 추가한 곡 목록과 설정은 사용자의 브라우저 로컬 저장소에 저장됩니다.',
-    ],
-    [
-        '외부 통신',
-        '재생, 썸네일 표시, 영상 정보 조회 및 이미지 생성을 위해 YouTube, noembed, 이미지 생성 API 및 호스팅 제공자의 서버와 통신할 수 있습니다.',
-    ],
-];
+import InfoLayout from '../components/InfoLayout';
+import { useI18n } from '../lib/i18n';
 
 export default function Privacy() {
-    const { t, localPath } = useI18n();
-    return (
-        <>
-            <Head>
-                <title>{t("Topstertube 개인정보 처리 안내")}</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <meta name="description" content={t("Topstertube의 데이터 처리 방식 안내")} />
-
-            </Head>
-            <main className="info-page"><header className="site-header"><Brand href={localPath("/")} /><LanguageSwitch /></header>
-                <section className="help-hero help-animate">
-                    <p className="help-kicker">Privacy</p>
-                    <h1>{t("Topstertube 개인정보 처리 안내")}</h1>
-                    <p>{t("Topstertube는 로그인이나 자체 계정 시스템 없이 작동합니다. 다만 공유와 재생 기능을 제공하기 위해 사용자가 선택한 YouTube 영상 정보와 외부 서비스 통신이 사용됩니다.")}</p>
-                    <div className="help-cta-row">
-                        <a className="help-primary-link" href={localPath("/help")}>{t("사용법 보기")}</a>
-                        <a className="help-secondary-link" href={localPath("/")}>{t("Topstertube 열기")}</a>
-                    </div>
-                </section>
-
-                <section className="help-section help-animate">
-                    <h2>{t("처리 방식")}</h2>
-                    <div className="help-output-list">
-                        {privacyRows.map(([label, description]) => (
-                            <div className="help-output-row" key={label}>
-                                <strong>{t(label)}</strong>
-                                <span>{t(description)}</span>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-
-                <section className="help-section help-note help-animate">
-                    <h2>{t("운영 참고")}</h2>
-                    <p>{t("브라우저, YouTube, noembed, Vercel 등 외부 서비스는 요청 처리 과정에서 IP 주소, User-Agent, 요청 URL 같은 일반적인 네트워크 정보를 처리할 수 있습니다.")}</p>
-                </section>
-            </main>
-        </>
-    );
+    const { t } = useI18n();
+    return <InfoLayout page="privacy" title={t('내 목록은 어디에 남나요?')} description={t('TopsterTube는 별도 계정 없이 사용합니다. 기기에 남는 초안, 링크로 공유하는 사본, 외부 서비스 연결을 나누어 안내합니다.')}>
+        <p className="info-updated">{t('최종 업데이트')} <time dateTime="2026-12-02">2026.12.02</time></p>
+        <section className="info-section"><h2>{t('저장되는 정보')}</h2><dl className="info-rows">
+            <div><dt>{t('이 브라우저')}<small>LOCAL</small></dt><dd>{t('영상 ID, 시작 시간, 곡 순서, 표지 배치와 복원용 원래 순서를 로컬 저장소에 자동 저장합니다. 마지막 재생 위치는 같은 탭의 세션 저장소에 남습니다. 브라우저가 보관하는 동안 유지되며, 사이트 데이터를 지우면 삭제됩니다. 다른 기기로 자동 동기화되지 않습니다.')}</dd></div>
+            <div><dt>{t('공유 링크')}<small>SHARED</small></dt><dd>{t('공유창을 열면 영상 ID·시작 시간·순서·배치를 Vercel Blob에 저장해 단축 주소를 만듭니다. 자동 만료는 없습니다. 저장소는 서버에서 읽지만, 공유 주소를 아는 누구나 탑스터를 열 수 있습니다. 수정본은 새 사본이 되고 이전 주소는 유지됩니다.')}</dd></div>
+            <div><dt>{t('주소와 이미지')}<small>URL / PNG</small></dt><dd>{t('원본 공유 주소와 이미지 주소에도 같은 곡·배치 정보가 포함됩니다. 주소를 받은 사람이나 링크 미리보기 서비스가 이를 읽을 수 있습니다. 다운로드한 이미지는 사용자가 저장한 기기에 남습니다.')}</dd></div>
+        </dl></section>
+        <section className="info-section"><h2>{t('외부 서비스 연결')}</h2><p>{t('곡을 가져오거나 재생할 때 YouTube 공식 플레이어를 사용하고, 표지는 YouTube 이미지 서버에서 불러옵니다. 곡 제목·가수 또는 채널명은 noembed에서 조회합니다. 공유 링크 저장과 이미지 생성, 웹사이트 제공은 Vercel 서버에서 처리합니다. 사이트와 저장 이미지의 폰트는 자체 제공됩니다.')}</p><p>{t('이 과정에서 브라우저 또는 서버가 영상 ID, 요청 URL 등 기능에 필요한 정보를 전송합니다. 서비스 제공자는 IP 주소, 브라우저 정보, 쿠키 등 접속 정보를 각자의 정책에 따라 처리할 수 있습니다. Google 계정 상태와 YouTube의 설정에 따라 처리 방식이 달라질 수 있습니다.')}</p><div className="info-policy-links">
+            <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">{t('YouTube 이용약관')} ↗</a><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{t('Google 개인정보처리방침')} ↗</a><a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">{t('Vercel 개인정보 안내')} ↗</a><a href="https://noembed.com/" target="_blank" rel="noopener noreferrer">{t('noembed 서비스 안내')} ↗</a>
+        </div><p>{t('요청 과다 방지를 위해 서버 메모리에서 IP별 1분 단위 요청 횟수를 관리합니다. 호스팅·외부 서비스의 접속 로그 보관은 해당 제공자의 설정과 정책을 따릅니다.')}</p></section>
+        <section className="info-section"><h2>{t('직접 관리하고 지우기')}</h2><ol className="info-list">
+            <li><strong>{t('현재 목록 비우기')}</strong><p>{t('편집 화면의 전체 비우기로 현재 작업을 비울 수 있습니다. 실행 취소 기록과 이미 공유한 서버 사본까지 삭제하는 기능은 아닙니다.')}</p></li>
+            <li><strong>{t('기기에 남은 정보 삭제')}</strong><p>{t('브라우저 설정에서 topstertube.vercel.app의 사이트 데이터를 삭제하세요. 초안과 복원 정보가 지워집니다. 같은 기기를 함께 쓴다면 작업 후 이 방법을 이용하세요.')}</p></li>
+            <li><strong>{t('공유 사본 삭제 문의')}</strong><p>{t('공유 주소의 서버 사본 삭제는 GitHub 이슈로 문의할 수 있습니다. 공개 게시판이므로 이름·이메일 등 개인정보를 적지 마세요. 공유 주소도 공개하고 싶지 않다면 링크를 올리기 전에 비공개 전달 방법을 문의해주세요. 운영자가 확인 후 처리하며, 이미 복사된 이미지나 외부 서비스의 캐시는 별도로 남을 수 있습니다.')}</p><a className="info-inline-link" href="https://github.com/vividhyeok/topstertube/issues/new" target="_blank" rel="noopener noreferrer">{t('삭제 문의·문제 제보')} ↗</a></li>
+        </ol></section>
+        <section className="info-section info-small-note"><h2>{t('확장 프로그램과 예전 링크')}</h2><p>{t('확장 프로그램 개발은 잠정 중단된 상태입니다. 이 안내는 현재 웹사이트를 기준으로 하며, 예전 확장 프로그램의 로컬 데이터는 해당 브라우저의 확장 프로그램 관리에서 별도로 확인해야 합니다.')}</p><p>{t('기존 공유 링크도 같은 공개 공유 원칙을 따릅니다. 페이지를 닫거나 로컬 초안을 지워도 이미 공유한 링크는 사라지지 않습니다.')}</p></section>
+    </InfoLayout>;
 }
