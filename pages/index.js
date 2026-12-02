@@ -229,7 +229,7 @@ function PlayerContent({ initialPayload }) {
         if (state === 0) {
             clearBufferTimer();
             setPlaybackStatus(null);
-            advanceNext();
+            if (activeIdxRef.current !== null) advanceNext();
             return;
         }
 
@@ -440,9 +440,9 @@ function PlayerContent({ initialPayload }) {
 
     return (
         <>
-            <header className="player-header"><Brand href={localPath("/")} /><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
+            <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{links.filter(Boolean).length}{t("곡")}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
             {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
-            <section className="collection-heading"><div><h1 className="sr-only">TopsterTube</h1><span className="collection-count">{links.filter(Boolean).length}{t("곡")}</span></div><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
+            <section className="collection-heading"><h1 className="sr-only">TopsterTube</h1><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
             <main className={`main-container view-${view}`}>
                 <div
                     ref={gridRef}
@@ -492,6 +492,7 @@ function PlayerContent({ initialPayload }) {
                 {playbackStatus && (
                     <div className="playback-status" role="status" aria-live="polite">
                         <span>{playbackStatus.message}</span>
+                        {activeIdx !== null && <a className="status-youtube-link" href={`https://www.youtube.com/watch?v=${links[activeIdx].id}`} target="_blank" rel="noopener noreferrer">YouTube ↗</a>}
                         {(playbackStatus.canRetry || playbackStatus.canSkip) && (
                             <span className="playback-status-actions">
                                 {playbackStatus.canRetry && <button type="button" onClick={retryCurrent}>{t("다시 시도")}</button>}
@@ -501,12 +502,13 @@ function PlayerContent({ initialPayload }) {
                     </div>
                 )}
             </div>
-            <section className={`transport ${activeIdx !== null && view !== 'player' ? 'with-video' : ''}`} aria-label={t("재생 컨트롤")}><div ref={dockRef} className="transport-video" hidden={activeIdx === null || view === 'player'} />
-                <div className="now-playing"><span className="eyebrow">{playing ? 'NOW PLAYING' : 'READY TO PLAY'}</span><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : t("표지를 누르고 취향을 들어보세요")}</strong></div>
+            <section className={`transport compact-transport ${view === 'player' ? 'is-player' : ''}`} aria-label={t("재생 컨트롤")}><div ref={dockRef} className="transport-video" hidden={activeIdx === null || view === 'player'} />
+                <div className="now-playing"><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : t("표지를 누르고 취향을 들어보세요")}</strong>{activeIdx !== null && metadata[links[activeIdx]?.id]?.author && <span className="now-playing-artist">{metadata[links[activeIdx].id].author}</span>}</div>
                 <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label={t("이전 곡")}><Icon name="previous" /></button><button className="primary" aria-label={playing ? t("일시정지") : t("재생")} disabled={!links.some(Boolean)} onClick={() => activeIdx === null ? setActiveIdx(links.findIndex(Boolean)) : togglePlay(activeIdx)}><Icon name={playing ? "pause" : "play"} size={22} /></button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label={t("다음 곡")}><Icon name="next" /></button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label={t("전체 반복")}><Icon name="repeat" /></button></div>
                 <label className="seek-control"><span className="sr-only">{t("재생 위치")}</span><input aria-label={t("재생 위치")} type="range" min="0" max={progress.duration || 1} value={Math.min(progress.time, progress.duration || 1)} disabled={!progress.duration || activeIdx === null} onChange={e => { const time = Number(e.target.value); playerRef.current?.seekTo?.(time, true); setProgress(v => ({ ...v, time })); }} /><span>{Math.floor(progress.time / 60)}:{String(Math.floor(progress.time % 60)).padStart(2, '0')}</span></label>
                 {resume && activeIdx === null && <button onClick={() => { resumeTimeRef.current = resume.time; setActiveIdx(resume.index); setResume(null); }}>{t("이어듣기")}</button>}
                 {activeIdx !== null && <a className="youtube-link" href={`https://www.youtube.com/watch?v=${links[activeIdx].id}&t=${Math.floor(progress.time)}`} target="_blank" rel="noopener noreferrer">YouTube ↗</a>}
+                {activeIdx !== null && <button className="stop-playback" aria-label={t("재생 종료")} title={t("재생 종료")} onClick={() => { activeIdxRef.current = null; setActiveIdx(null); playerRef.current?.stopVideo?.(); clearBufferTimer(); setPlaying(false); setPlaybackStatus(null); }}><Icon name="close" /></button>}
             </section>
         </>
     );
@@ -515,7 +517,7 @@ function PlayerContent({ initialPayload }) {
 function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, isActive }) {
     const { t } = useI18n();
     const getClassName = () => {
-        let base = `grid-item${isActive ? ' active-cover' : ''}`;
+        let base = 'grid-item';
         if (theme === 'classic') {
             if (index < 10) base += ' large';
             else if (index < 22) base += ' medium';
@@ -531,7 +533,7 @@ function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, 
     const title = metadata?.title || link.id;
 
     return (
-        <div ref={cellRef} className={getClassName()} style={placement ? { gridColumn: `${placement.x + 1} / span ${placement.size}`, gridRow: `${placement.y + 1} / span ${placement.size}` } : undefined} onClick={onToggle} role="button" tabIndex={0} aria-label={t("{{0}} 재생", title)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
+        <div ref={cellRef} className={getClassName()} style={placement ? { gridColumn: `${placement.x + 1} / span ${placement.size}`, gridRow: `${placement.y + 1} / span ${placement.size}` } : undefined} onClick={onToggle} role="button" tabIndex={0} aria-pressed={isActive} aria-label={t("{{0}} 재생", title)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
             <Cover id={link.id} alt={title} priority={index === 0} />
         </div>
     );

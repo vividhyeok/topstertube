@@ -142,7 +142,7 @@ test('collection views keep one player and reset shared landing to Topster', asy
             window.createdPlayers++;
             const frame = document.createElement('iframe'); frame.title = 'YouTube test player'; host.replaceWith(frame);
             let state = 1;
-            const player = { playVideo() { state = 1; options.events.onStateChange({ data: 1 }); }, pauseVideo() { state = 2; options.events.onStateChange({ data: 2 }); }, stopVideo() {}, getPlayerState() { return state; }, getCurrentTime() { return 62; }, getDuration() { return 240; }, loadVideoById() {}, destroy() { frame.remove(); } };
+            const player = { playVideo() { state = 1; options.events.onStateChange({ data: 1 }); }, pauseVideo() { state = 2; options.events.onStateChange({ data: 2 }); }, stopVideo() { window.playbackStopped = true; options.events.onStateChange({ data: 0 }); }, getPlayerState() { return state; }, getCurrentTime() { return 62; }, getDuration() { return 240; }, loadVideoById() {}, destroy() { frame.remove(); } };
             setTimeout(() => options.events.onReady({ target: player }), 10); return player;
         } };
     });
@@ -160,6 +160,23 @@ test('collection views keep one player and reset shared landing to Topster', asy
         expect(rect.height).toBeGreaterThanOrEqual(200);
     }
     expect(await page.evaluate(() => window.createdPlayers)).toBe(1);
+    await expect(page.locator('.now-playing-artist')).toHaveText('Test artist');
+    await expect(page.locator('.grid-item.active-cover')).toHaveCount(0);
+    for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect.poll(async () => (await page.locator('.transport').boundingBox()).height).toBeLessThanOrEqual(64);
+        const dock = await page.locator('.player-overlay').boundingBox();
+        expect(dock.width).toBe(200);
+        expect(dock.height).toBe(200);
+        expect(dock.x).toBeGreaterThanOrEqual(0);
+        expect(dock.y).toBeGreaterThanOrEqual(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        if (width <= 430) await expect(page.locator('.player-header .wordmark')).toBeHidden();
+    }
+    await page.getByRole('button', { name: '재생 종료', exact: true }).click();
+    await expect(page.locator('.player-overlay')).toBeHidden();
+    expect(await page.evaluate(() => window.playbackStopped)).toBe(true);
+    await expect(page.locator('.stop-playback')).toHaveCount(0);
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await expect(page.locator('#track-list')).toBeVisible();
     await page.reload();
@@ -257,10 +274,13 @@ for (const width of [320, 360, 390, 430]) {
         await page.getByRole('button', { name: '닫기', exact: true }).click();
         await page.getByRole('link', { name: '내 탑스터 재생하기' }).click();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        for (const label of ['이전 곡', '재생', '다음 곡', '전체 반복']) {
+        for (const label of ['이전 곡', '재생', '다음 곡']) {
             const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
             expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
         }
+        await page.getByRole('button', { name: 'Player', exact: true }).click();
+        const repeat = await page.getByRole('button', { name: '전체 반복', exact: true }).boundingBox();
+        expect(repeat.width).toBeGreaterThanOrEqual(44); expect(repeat.height).toBeGreaterThanOrEqual(44);
     });
 }
 
