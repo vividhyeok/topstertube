@@ -1,6 +1,7 @@
 import Cover from '../components/Cover';
 import PageMetadata from '../components/PageMetadata';
 import Brand from '../components/Brand';
+import NewTopsterLink from '../components/NewTopsterLink';
 import Icon from '../components/Icon';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
@@ -436,13 +437,13 @@ function PlayerContent({ initialPayload }) {
     }, [clearBufferTimer]);
 
     if (searchParams === null) return <BootState />;
-    if (!hasSharedTopster || searchParams.has('edit')) return <Editor initialData={editorData} />;
+    if (!hasSharedTopster || searchParams.has('edit')) return <Editor initialData={editorData} startFresh={searchParams.has('new')} />;
 
     return (
         <>
             <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{links.filter(Boolean).length}{t("곡")}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
             {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
-            <section className="collection-heading"><h1 className="sr-only">TopsterTube</h1><span className="mobile-collection-count collection-count">{links.filter(Boolean).length}{t("곡")}</span><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
+            <section className="collection-heading"><h1 className="sr-only">TopsterTube</h1><NewTopsterLink /><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
             <main className={`main-container view-${view}`}>
                 <div
                     ref={gridRef}

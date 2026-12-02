@@ -506,3 +506,22 @@ test('guide, privacy and missing links keep locale and explain sharing clearly',
     await expect(page.getByLabel('단축 주소', { exact: true })).toHaveValue(/\/ko\/s\//);
     await expect(page.locator('.share-panel')).not.toContainText(/NFC|NDEF|bytes/);
 });
+
+test('new topster starts empty without erasing a draft and saves after import', async ({ page }) => {
+    await page.goto('/ko?d=' + encodeURIComponent(payload));
+    await page.evaluate(value => localStorage.setItem('topstertube:draft:v1', value), payload);
+    await page.getByRole('link', { name: '새 탑스터 만들기', exact: true }).click();
+    await expect(page).toHaveURL(/new=1/);
+    await expect(page.getByLabel('YouTube 링크', { exact: true })).toBeVisible();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('topstertube:draft:v1'))).toBe(payload);
+    await fillMusic(page, 'https://youtu.be/dQw4w9WgXcQ');
+    await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(1);
+    await expect(page).not.toHaveURL(/new=1/);
+    await page.reload();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Switch to English', exact: true }).click();
+    await expect(page.locator('.edit-tracks li')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'New topster', exact: true })).toBeVisible();
+});

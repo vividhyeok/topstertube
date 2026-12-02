@@ -1,10 +1,12 @@
 import featuredAlbums from '../lib/featuredAlbums.json';
 import Cover from './Cover';
 import Brand from './Brand';
+import NewTopsterLink from './NewTopsterLink';
 import SortableTracks from './SortableTracks';
 import Icon from './Icon';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
 import { decodeTopsterData, encodeTopsterData } from '../lib/topsterPayload';
 import { layoutData, parsePlaylist, parseVideo, suggestLayouts } from '../lib/editor';
 import { loadYouTubeApi, fetchTrackMetadata } from '../lib/youtube';
@@ -16,14 +18,16 @@ const DRAFT_KEY = 'topstertube:draft:v1';
 const SOURCE_ORDER_KEY = 'topstertube:source-order:v1';
 const demo = ['sBzrzS1Ag_g', 'fJ9rUzIMcZQ', '4NRXx6U8ABQ', 'hTWKbfoikeg', 'kJQP7kiw5Fk', '09R8_2nJtjg', 'bo_efYhYU2A', 'rYEDA3JcQqw', 'dQw4w9WgXcQ'];
 
-export default function Editor({ initialData }) {
+export default function Editor({ initialData, startFresh = false }) {
     const { t, localPath } = useI18n();
+    const router = useRouter();
     const [tracks, setTracks] = useState(initialData?.links || []);
     const [layout, setLayout] = useState(initialData?.theme === 'mosaic' ? 'mosaic' : initialData?.theme === 'classic' ? 'classic' : `${initialData?.w || 3}x${initialData?.h || 3}`);
     const [input, setInput] = useState('');
     const [append, setAppend] = useState(false);
     const [status, setStatus] = useState('');
     const [ready, setReady] = useState(false);
+    const draftStarted = useRef(!startFresh);
     const [busy, setBusy] = useState(false);
     const [undoHistory, setUndoHistory] = useState([]);
     const [redoHistory, setRedoHistory] = useState([]);
@@ -67,7 +71,7 @@ export default function Editor({ initialData }) {
         return () => controller.abort();
     }, [trackIds]);
     useEffect(() => {
-        if (!initialData) {
+        if (!initialData && !startFresh) {
             try {
                 const saved = localStorage.getItem(DRAFT_KEY);
                 if (saved) {
@@ -84,17 +88,26 @@ export default function Editor({ initialData }) {
         }
         setReady(true);
         return () => { cleanupImport.current?.(); helperPlayer.current?.destroy?.(); };
-    }, [initialData, t]);
+    }, [initialData, startFresh, t]);
     useEffect(() => {
         if (!ready) return;
+        // Visiting a fresh canvas must not erase a previously saved draft.
+        if (!draftStarted.current) {
+            if (!tracks.some(Boolean)) return;
+            draftStarted.current = true;
+        }
         try {
             localStorage.setItem(DRAFT_KEY, payload);
             if (originalOrder) localStorage.setItem(SOURCE_ORDER_KEY, JSON.stringify({ draft: payload, order: encodeTopsterData({ theme: 'mosaic', links: originalOrder }) }));
             else localStorage.removeItem(SOURCE_ORDER_KEY);
             setSaved(true);
+            if (startFresh && router.query.new) {
+                const query = { ...router.query }; delete query.new;
+                router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false }).catch(() => {});
+            }
         }
         catch { setSaved(false); setStatus(t("브라우저 자동 저장을 사용할 수 없습니다. 공유 링크를 복사해 보관해주세요.")); }
-    }, [ready, payload, originalOrder, t]);
+    }, [ready, payload, originalOrder, t, tracks, startFresh, router]);
     function setUndo(snapshot) {
         if (snapshot === null) setUndoHistory(current => current.slice(0, -1));
         else { setUndoHistory(current => [...current.slice(-29), snapshot]); setRedoHistory([]); }
@@ -243,6 +256,7 @@ export default function Editor({ initialData }) {
                 {!used && undo && <button className="text-button" disabled={busy} onClick={restoreUndo}><Icon name="undo" />{t('실행 취소')}</button>}</>;
     return <main className="studio">
         <header className="site-header"><Brand href={localPath('/')} /><nav>{used > 0 ? <button className="icon-button" aria-label={t('음악 가져오기')} title={t('음악 가져오기')} onClick={openImport}><Icon name="plus" /></button> : <><a href={localPath('/help')}>{t('사용법')}</a><a href={localPath('/privacy')}>{t('개인정보')}</a></>}<LanguageSwitch /></nav></header>
+        {used > 0 && <div className="editor-create-row"><NewTopsterLink /></div>}
         {!used && <section className="studio-hero"><div className="hero-copy"><h1>{t('플레이리스트를')}<br />{t('탑스터로.')}</h1><p>{t('YouTube · YouTube Music 링크 하나로.')}</p>{importForm}</div><figure className="hero-example"><div className="example-grid">{featuredAlbums.map(album => <a key={album.src} href={album.source} target="_blank" rel="noopener noreferrer" title={`${album.artist} — ${album.title}`}><img src={album.src} alt={`${album.artist} — ${album.title}`} width="600" height="600" /></a>)}</div><figcaption>{t('모으고, 순서를 정하고, 함께 듣고.')}</figcaption></figure></section>}
         {used > 0 && <div className="workspace-summary"><span className="workspace-count"><strong>{String(used).padStart(2, '0')}</strong> / {MAX_TRACKS} <span>{t('곡')}</span></span><div className="workspace-actions"><button className="icon-button" aria-label={t('실행 취소')} title={t('실행 취소')} disabled={!undo || busy} onClick={restoreUndo}><Icon name="undo" /></button><button className="icon-button" aria-label={t('다시 실행')} title={t('다시 실행')} disabled={!redoHistory.length || busy} onClick={restoreRedo}><Icon name="redo" /></button><button className="clear-all-button" aria-label={t('전체 삭제')} disabled={busy} onClick={clearAll}><Icon name="trash" size={17} /><span>{t('전체 비우기')}</span></button></div></div>}
         {used > 0 && !importOpen && <p className="workspace-status" role="status">{status}</p>}

@@ -302,3 +302,20 @@ textarea::placeholder { color: #9c9c9c; }
 }
 
 .info-shell .site-header .wordmark { min-height: 44px; }
+
+.new-topster-link { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 550; text-decoration: none; color: #181818; white-space: nowrap; }
+.new-topster-link::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 3px; background: var(--accent); }
+.new-topster-link:hover::before { background: #ff8259; }
+.collection-heading > .new-topster-link { margin-right: auto; }
+.editor-create-row { display: flex; justify-content: flex-end; padding-top: 10px; }
+@media (max-width:850px), (pointer:coarse) and (hover:none) {
+    .collection-heading { gap: 6px; }
+    .collection-heading .new-topster-link { font-size: 13px; padding: 0 8px; }
+    .collection-heading .new-topster-link::before { inset: 6px 0; }
+    .collection-heading .view-switch button { padding: 0 7px; }
+    .info-nav .info-home { font-size: 13px; gap: 4px; }
+}
+@media (max-width:380px) {
+    .collection-heading .view-switch svg { display: none; }
+    .collection-heading .view-switch { gap: 3px; }
+}

@@ -19,7 +19,7 @@ export default function InfoLayout({ page, title, description, children, noIndex
         <nav className="info-nav" aria-label={t('안내 페이지')}>
             <a href={localPath('/help')} aria-current={page === 'help' ? 'page' : undefined}>{t('사용법')}</a>
             <a href={localPath('/privacy')} aria-current={page === 'privacy' ? 'page' : undefined}>{t('개인정보')}</a>
-            <a className="info-home" href={localPath('/')}><Icon name="plus" size={16} />{t('만들기')}</a>
+            <a className="info-home" href={localPath('/?new=1')}><Icon name="plus" size={16} />{t('새 탑스터 만들기')}</a>
         </nav>
         <main id="info-content" className="info-content" tabIndex={-1}>
             <div className="info-intro"><p className="info-eyebrow">{page === 'help' ? 'GUIDE / 01' : page === 'privacy' ? 'PRIVACY / 02' : 'TOPSTERTUBE'}</p><h1>{title}</h1><p>{description}</p></div>
