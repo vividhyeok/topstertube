@@ -1,3 +1,4 @@
+import { useI18n, LanguageSwitch } from '../lib/i18n';
 import Head from 'next/head';
 
 const privacyRows = [
@@ -20,49 +21,41 @@ const privacyRows = [
 ];
 
 export default function Privacy() {
+    const { t, localPath } = useI18n();
     return (
         <>
             <Head>
-                <title>Topstertube 개인정보 처리 안내</title>
+                <title>{t("Topstertube 개인정보 처리 안내")}</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <meta name="description" content="Topstertube의 데이터 처리 방식 안내" />
+                <meta name="description" content={t("Topstertube의 데이터 처리 방식 안내")} />
                 <link rel="icon" href="/favicon.ico" />
             </Head>
-            <main className="help-page">
+            <main className="info-page"><header className="site-header"><a className="wordmark" href={localPath("/")}>topster<span>tube</span></a><LanguageSwitch /></header>
                 <section className="help-hero help-animate">
                     <p className="help-kicker">Privacy</p>
-                    <h1>Topstertube 개인정보 처리 안내</h1>
-                    <p>
-                        Topstertube는 로그인이나 자체 계정 시스템 없이 작동합니다.
-                        다만 공유와 재생 기능을 제공하기 위해 사용자가 선택한 YouTube 영상 정보와 외부 서비스 통신이 사용됩니다.
-                    </p>
+                    <h1>{t("Topstertube 개인정보 처리 안내")}</h1>
+                    <p>{t("Topstertube는 로그인이나 자체 계정 시스템 없이 작동합니다. 다만 공유와 재생 기능을 제공하기 위해 사용자가 선택한 YouTube 영상 정보와 외부 서비스 통신이 사용됩니다.")}</p>
                     <div className="help-cta-row">
-                        <a className="help-primary-link" href="/help">
-                            사용법 보기
-                        </a>
-                        <a className="help-secondary-link" href="/">
-                            Topstertube 열기
-                        </a>
+                        <a className="help-primary-link" href={localPath("/help")}>{t("사용법 보기")}</a>
+                        <a className="help-secondary-link" href={localPath("/")}>{t("Topstertube 열기")}</a>
                     </div>
                 </section>
 
                 <section className="help-section help-animate">
-                    <h2>처리 방식</h2>
+                    <h2>{t("처리 방식")}</h2>
                     <div className="help-output-list">
                         {privacyRows.map(([label, description]) => (
                             <div className="help-output-row" key={label}>
-                                <strong>{label}</strong>
-                                <span>{description}</span>
+                                <strong>{t(label)}</strong>
+                                <span>{t(description)}</span>
                             </div>
                         ))}
                     </div>
                 </section>
 
                 <section className="help-section help-note help-animate">
-                    <h2>운영 참고</h2>
-                    <p>
-                        브라우저, YouTube, noembed, Vercel 등 외부 서비스는 요청 처리 과정에서 IP 주소, User-Agent, 요청 URL 같은 일반적인 네트워크 정보를 처리할 수 있습니다.
-                    </p>
+                    <h2>{t("운영 참고")}</h2>
+                    <p>{t("브라우저, YouTube, noembed, Vercel 등 외부 서비스는 요청 처리 과정에서 IP 주소, User-Agent, 요청 URL 같은 일반적인 네트워크 정보를 처리할 수 있습니다.")}</p>
                 </section>
             </main>
         </>

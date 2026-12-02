@@ -1,7 +1,8 @@
 import sharp from "sharp";
+import { createMosaic } from "../../lib/mosaic";
 import { decodeTopsterData, decodeTopsterQueryObject } from "../../lib/topsterPayload";
 
-const ALLOWED_GRID_KEYS = new Set(["2x2", "3x3", "4x4", "5x5"]);
+
 const MAX_PIXELS = 12_000_000;
 const THUMBNAIL_CONCURRENCY = 6;
 const THUMBNAIL_TIMEOUT_MS = 4000;
@@ -16,18 +17,23 @@ class RequestError extends Error {
 export default async function handler(req, res) {
     try {
         const q = req.query;
-        const { links, w, h, theme } = decodeRequestQuery(q);
+        const { links, w, h, theme, composition } = decodeRequestQuery(q);
 
         validateLayout({ w, h, theme });
 
         let width, height;
-        let cellBase = clampInt(q.cell, 120, 400, 360);
+        let cellBase = clampInt(q.cell, 120, 400, w * h > 25 ? 240 : 360);
         let gap = clampInt(q.gap, 0, 60, 10);
         let bg = normalizeColorParam(q.bg) || "#121212";
 
         let layoutCoords = [];
 
-        if (theme === "classic") {
+        if (theme === "mosaic") {
+            const mosaic = createMosaic(links.length, composition);
+            cellBase = clampInt(q.cell, 60, 200, 120);
+            width = height = mosaic.side * cellBase + (mosaic.side - 1) * gap;
+            layoutCoords = mosaic.tiles.map(tile => ({ x: tile.x * (cellBase + gap), y: tile.y * (cellBase + gap), size: tile.size * cellBase + (tile.size - 1) * gap }));
+        } else if (theme === "classic") {
             // "Classic 42" Hierarchy: 5x2 (Large), 6x2 (Medium), 10x2 (Small)
             // Lower default cellBase for classic to avoid timeouts (42 items is a lot)
             cellBase = clampInt(q.cell, 80, 240, 120);
@@ -136,9 +142,9 @@ function decodeRequestQuery(query) {
 }
 
 function validateLayout({ w, h, theme }) {
-    if (theme === "classic") return;
+    if (theme === "classic" || theme === "mosaic") return;
 
-    if (!ALLOWED_GRID_KEYS.has(`${w}x${h}`)) {
+    if (w < 1 || w > 10 || h < 1 || h > 10) {
         throw new RequestError(400, "Unsupported topster layout");
     }
 }

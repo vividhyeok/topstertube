@@ -1,8 +1,12 @@
+import Icon from '../components/Icon';
+import { useI18n, LanguageSwitch } from '../lib/i18n';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import { loadYouTubeApi, fetchTrackMetadata } from '../lib/youtube';
 import Editor from '../components/Editor';
 import SharePanel from '../components/SharePanel';
+import Sheet from '../components/Sheet';
+import { createMosaic } from '../lib/mosaic';
 import { decodeTopsterSearchParams, encodeTopsterData } from '../lib/topsterPayload';
 
 const BUFFERING_RECOVERY_MS = 18000;
@@ -43,11 +47,13 @@ async function mapLimit(items, limit, worker) {
 }
 
 function PlayerContent({ initialPayload }) {
+    const { t, localPath } = useI18n();
     const searchParams = useUrlSearchParams(initialPayload);
     const hasSharedTopster = searchParams ? hasTopsterParams(searchParams) : null;
     const editorData = useMemo(() => hasSharedTopster ? decodeTopsterSearchParams(searchParams) : null, [hasSharedTopster, searchParams]);
     const [links, setLinks] = useState([]);
     const [gridConfig, setGridConfig] = useState({ w: 3, h: 3, theme: 'grid' });
+    const mosaic = useMemo(() => gridConfig.theme === 'mosaic' ? createMosaic(links.length, gridConfig.composition) : null, [gridConfig.theme, gridConfig.composition, links.length]);
     const [activeIdx, setActiveIdx] = useState(null);
     const [gridHeight, setGridHeight] = useState('auto');
     const [metadata, setMetadata] = useState({});
@@ -56,6 +62,9 @@ function PlayerContent({ initialPayload }) {
     const [progress, setProgress] = useState({ time: 0, duration: 0 });
     const [resume, setResume] = useState(null);
     const [showShare, setShowShare] = useState(false);
+    const [view, setView] = useState('topster');
+    const viewRef = useRef(view);
+    viewRef.current = view;
     const [playerAttempt, setPlayerAttempt] = useState(0);
     const [repeat, setRepeat] = useState(false);
     const repeatRef = useRef(false);
@@ -171,9 +180,9 @@ function PlayerContent({ initialPayload }) {
         try {
             player.loadVideoById({ videoId: link.id, startSeconds: player.getCurrentTime?.() || link.t });
         } catch (error) {
-            setPlaybackStatus({ message: '이 곡을 다시 불러오지 못했습니다.', canSkip: true });
+            setPlaybackStatus({ message: t("이 곡을 다시 불러오지 못했습니다."), canSkip: true });
         }
-    }, [clearBufferTimer]);
+    }, [clearBufferTimer, t]);
 
     const positionOverlay = useCallback(() => {
         const idx = activeIdxRef.current;
@@ -187,18 +196,18 @@ function PlayerContent({ initialPayload }) {
 
         const cell = cellRefs.current[idx];
         if (!cell) return;
-        const gridRect = grid.getBoundingClientRect();
+        const gridRect = grid.parentElement.getBoundingClientRect();
         let cellRect = cell.getBoundingClientRect();
         const dock = dockRef.current;
-        const useDock = cellRect.width < 200 || cellRect.height < 200;
+        const useDock = viewRef.current !== 'topster' || cellRect.width < 200 || cellRect.height < 200;
         if (dock) {
             dock.hidden = !useDock;
             if (useDock) cellRect = dock.getBoundingClientRect();
         }
 
         overlay.style.display = 'block';
-        overlay.style.left = `${cellRect.left - gridRect.left + grid.scrollLeft}px`;
-        overlay.style.top = `${cellRect.top - gridRect.top + grid.scrollTop}px`;
+        overlay.style.left = `${cellRect.left - gridRect.left}px`;
+        overlay.style.top = `${cellRect.top - gridRect.top}px`;
         overlay.style.width = `${cellRect.width}px`;
         overlay.style.height = `${cellRect.height}px`;
     }, []);
@@ -209,21 +218,21 @@ function PlayerContent({ initialPayload }) {
         const unavailable = [100, 101, 150].includes(code);
         const failedIdx = activeIdxRef.current;
         if (code === 153) {
-            setPlaybackStatus({ message: 'YouTube에서 이 브라우저의 재생을 허용하지 않았습니다. 아래 YouTube 링크로 열어주세요.', canRetry: true });
+            setPlaybackStatus({ message: t("YouTube에서 이 브라우저의 재생을 허용하지 않았습니다. 아래 YouTube 링크로 열어주세요."), canRetry: true });
             return;
         }
         failedTracks.current.add(failedIdx);
         setPlaybackStatus({
-            message: unavailable ? '재생할 수 없는 영상이라 다음 곡으로 넘어갑니다.' : 'YouTube 재생 오류가 발생해 다음 곡으로 넘어갑니다.',
+            message: code === 100 ? t("삭제되었거나 비공개인 영상입니다. 다음 곡으로 넘어갑니다.") : unavailable ? t("이 영상은 외부 사이트 재생이 제한되어 있습니다. 다음 곡으로 넘어갑니다.") : t("YouTube 재생 오류가 발생해 다음 곡으로 넘어갑니다."),
         });
         window.setTimeout(() => {
             if (activeIdxRef.current !== failedIdx) return;
             const list = linksRef.current;
             const next = list.findIndex((link, index) => link && index > failedIdx && !failedTracks.current.has(index));
             if (next >= 0) setActiveIdx(next);
-            else setPlaybackStatus({ message: '다음에 재생할 수 있는 곡이 없습니다. 다른 곡을 선택하거나 YouTube에서 열어주세요.', canRetry: true });
+            else setPlaybackStatus({ message: t("다음에 재생할 수 있는 곡이 없습니다. 다른 곡을 선택하거나 YouTube에서 열어주세요."), canRetry: true });
         }, 350);
-    }, [clearBufferTimer]);
+    }, [clearBufferTimer, t]);
 
     const handlePlayerStateChange = useCallback((event) => {
         const state = Number(event?.data);
@@ -261,17 +270,17 @@ function PlayerContent({ initialPayload }) {
             const retryCount = bufferingRetryRef.current[idx] || 0;
             if (retryCount < 1) {
                 bufferingRetryRef.current[idx] = retryCount + 1;
-                setPlaybackStatus({ message: '재생이 지연되어 한 번 다시 연결하고 있습니다.' });
+                setPlaybackStatus({ message: t("재생이 지연되어 한 번 다시 연결하고 있습니다.") });
                 try {
                     player.loadVideoById({ videoId: link.id, startSeconds: player.getCurrentTime?.() || link.t });
                 } catch (error) {
-                    setPlaybackStatus({ message: '재생을 다시 연결하지 못했습니다.', canRetry: true, canSkip: true });
+                    setPlaybackStatus({ message: t("재생을 다시 연결하지 못했습니다."), canRetry: true, canSkip: true });
                 }
             } else {
-                setPlaybackStatus({ message: '재생이 오래 지연되고 있습니다.', canRetry: true, canSkip: true });
+                setPlaybackStatus({ message: t("재생이 오래 지연되고 있습니다."), canRetry: true, canSkip: true });
             }
         }, BUFFERING_RECOVERY_MS);
-    }, [advanceNext, clearBufferTimer]);
+    }, [advanceNext, clearBufferTimer, t]);
 
     useEffect(() => {
         if (!searchParams) return;
@@ -283,10 +292,11 @@ function PlayerContent({ initialPayload }) {
             return;
         }
 
-        const { links: loadedLinks, w, h, theme } = decodeTopsterSearchParams(searchParams);
+        const { links: loadedLinks, w, h, theme, composition } = decodeTopsterSearchParams(searchParams);
+        setView('topster');
         cellRefs.current = new Array(loadedLinks.length).fill(null);
         setLinks(loadedLinks);
-        setGridConfig({ w, h, theme });
+        setGridConfig({ w, h, theme, composition });
     }, [searchParams, hasSharedTopster]);
 
     useEffect(() => {
@@ -369,32 +379,32 @@ function PlayerContent({ initialPayload }) {
                                 if (!latest) { e.target.stopVideo(); return; }
                                 if (latest.id !== link.id) { e.target.loadVideoById({ videoId: latest.id, startSeconds: latest.t }); return; }
                                 try { e.target.playVideo(); } catch (error) {
-                                    setPlaybackStatus({ message: '재생을 시작하려면 한 번 더 눌러주세요.', canRetry: true });
+                                    setPlaybackStatus({ message: t("재생을 시작하려면 한 번 더 눌러주세요."), canRetry: true });
                                 }
                             },
                             onStateChange: handlePlayerStateChange,
                             onError: handlePlaybackError,
                             onAutoplayBlocked: () => {
-                                setPlaybackStatus({ message: '브라우저가 자동 재생을 차단했습니다.', canRetry: true });
+                                setPlaybackStatus({ message: t("브라우저가 자동 재생을 차단했습니다."), canRetry: true });
                             },
                         },
                     });
                 } catch (error) {
-                    setPlaybackStatus({ message: 'YouTube 플레이어를 만들지 못했습니다.', canRetry: true });
+                    setPlaybackStatus({ message: t("YouTube 플레이어를 만들지 못했습니다."), canRetry: true });
                 }
             } else {
                 try {
                     playerRef.current.loadVideoById({ videoId: link.id, startSeconds });
                 } catch (error) {
-                    setPlaybackStatus({ message: '다음 곡을 불러오지 못했습니다.', canRetry: true, canSkip: true });
+                    setPlaybackStatus({ message: t("다음 곡을 불러오지 못했습니다."), canRetry: true, canSkip: true });
                 }
             }
         }).catch(() => {
-            if (!cancelled) setPlaybackStatus({ message: 'YouTube 플레이어를 불러오지 못했습니다.', canRetry: true });
+            if (!cancelled) setPlaybackStatus({ message: t("YouTube 플레이어를 불러오지 못했습니다."), canRetry: true });
         });
 
         return () => { cancelled = true; };
-    }, [activeIdx, links, positionOverlay, handlePlayerStateChange, handlePlaybackError, clearBufferTimer, playerAttempt]);
+    }, [activeIdx, links, positionOverlay, handlePlayerStateChange, handlePlaybackError, clearBufferTimer, playerAttempt, t]);
 
     useEffect(() => {
         const gridEl = gridRef.current;
@@ -419,6 +429,11 @@ function PlayerContent({ initialPayload }) {
         };
     }, [positionOverlay, links]);
 
+    useEffect(() => {
+        const frame = requestAnimationFrame(positionOverlay);
+        return () => cancelAnimationFrame(frame);
+    }, [view, positionOverlay]);
+
     useEffect(() => () => {
         clearBufferTimer();
         if (playerRef.current?.destroy) {
@@ -432,17 +447,18 @@ function PlayerContent({ initialPayload }) {
 
     return (
         <>
-            <header className="player-header"><a className="wordmark" href="/">TOPSTER<span>TUBE</span><i /></a><div className="button-row"><a href={`/?edit=1&d=${encodeURIComponent(payload)}`}>편집</a><button onClick={() => setShowShare(!showShare)} aria-expanded={showShare}>공유 / NFC</button></div></header>
-            {showShare && <div className="player-share"><SharePanel payload={payload} /></div>}
-            <div className="main-container">
+            <header className="player-header"><a className="wordmark" href={localPath("/")}>topster<span>tube</span><i /></a><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
+            {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
+            <section className="collection-heading"><div><h1>{t("나의 탑스터")}</h1><span className="muted">{links.filter(Boolean).length}{t("곡")}</span></div><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
+            <main className={`main-container view-${view}`}>
                 <div
                     ref={gridRef}
-                    className={`grid-container ${gridConfig.theme === 'classic' ? 'classic-layout' : ''}`}
+                    className={`grid-container ${mosaic ? 'mosaic-layout' : gridConfig.theme === 'classic' ? 'classic-layout' : ''}`}
                     data-theme={gridConfig.theme}
                     data-size={`${gridConfig.w}x${gridConfig.h}`}
                     style={
                         gridConfig.theme !== 'classic'
-                            ? { gridTemplateColumns: `repeat(${gridConfig.w}, 1fr)`, position: 'relative' }
+                            ? { gridTemplateColumns: `repeat(${mosaic?.side || gridConfig.w}, 1fr)`, position: 'relative', ...(mosaic ? { gridTemplateRows: `repeat(${mosaic.side}, 1fr)`, aspectRatio: '1' } : {}) }
                             : { position: 'relative' }
                     }
                 >
@@ -453,30 +469,19 @@ function PlayerContent({ initialPayload }) {
                             metadata={link ? metadata[link.id] : null}
                             index={i}
                             theme={gridConfig.theme}
+                            placement={mosaic?.tiles[i]}
                             isActive={activeIdx === i}
                             onToggle={() => togglePlay(i)}
                             cellRef={(el) => { cellRefs.current[i] = el; }}
                         />
                     ))}
 
-                    <div
-                        ref={overlayRef}
-                        className="player-overlay"
-                        style={{
-                            position: 'absolute',
-                            display: 'none',
-                            zIndex: 5,
-                            background: '#000',
-                            borderRadius: '2px',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <div ref={playerSlotRef} className="player-host" />
-                    </div>
                 </div>
+                <div ref={dockRef} className="video-dock" hidden />
+                <div ref={overlayRef} className="player-overlay" style={{ position: 'absolute', display: 'none', zIndex: 5, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
+                {view === 'player' && activeIdx === null && <div className="player-empty"><p>{t("이 탑스터를 순서대로 들어보세요.")}</p><button className="primary" disabled={!links.some(Boolean)} onClick={() => setActiveIdx(links.findIndex(Boolean))}>{t("첫 곡 듣기")}</button></div>}
                 <div className="list-container" style={{ maxHeight: gridHeight }}>
-                    <div ref={dockRef} className="video-dock" hidden />
-                    <div className="section-heading"><h2>트랙 리스트</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
+                    <div className="section-heading"><h2>{t("트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
                     <ol id="track-list">
                         {links.map((link, i) => (
                             <ListItem
@@ -489,36 +494,34 @@ function PlayerContent({ initialPayload }) {
                         ))}
                     </ol>
                 </div>
-            </div>
-            <div className="topster-action-stack" aria-label="Topstertube 안내">
+            </main>
+            <div className="topster-action-stack" aria-label={t("Topstertube 안내")}>
                 {playbackStatus && (
                     <div className="playback-status" role="status" aria-live="polite">
                         <span>{playbackStatus.message}</span>
                         {(playbackStatus.canRetry || playbackStatus.canSkip) && (
                             <span className="playback-status-actions">
-                                {playbackStatus.canRetry && <button type="button" onClick={retryCurrent}>다시 시도</button>}
-                                {playbackStatus.canSkip && <button type="button" onClick={advanceNext}>다음 곡</button>}
+                                {playbackStatus.canRetry && <button type="button" onClick={retryCurrent}>{t("다시 시도")}</button>}
+                                {playbackStatus.canSkip && <button type="button" onClick={advanceNext}>{t("다음 곡")}</button>}
                             </span>
                         )}
                     </div>
                 )}
-                <p className="play-help-text">
-                    곡 제목이나 표지를 클릭해 음악을 들어보세요. 끝나면 다음 곡으로 자동 재생됩니다.
-                </p>
-                <p className="play-help-text">화면 잠금·다른 앱 전환 시 재생이 중단될 수 있어요. 돌아오면 재생 버튼으로 이어 들으세요.</p>
+                <details className="play-help-text"><summary>{t("재생 안내")}</summary><p>{t("표지나 곡 제목을 누르면 재생됩니다. 비공개·외부 재생 제한 영상은 건너뜁니다. 화면 잠금이나 앱 전환 시 재생이 중단될 수 있습니다.")}</p></details>
             </div>
-            <section className="transport" aria-label="재생 컨트롤">
-                <div className="now-playing"><span className="eyebrow">{playing ? 'NOW PLAYING' : 'READY TO PLAY'}</span><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : '표지를 누르고 취향을 들어보세요'}</strong></div>
-                <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label="이전 곡">⏮</button><button className="primary" aria-label={playing ? '일시정지' : '재생'} disabled={!links.some(Boolean)} onClick={() => activeIdx === null ? setActiveIdx(links.findIndex(Boolean)) : togglePlay(activeIdx)}>{playing ? 'Ⅱ' : '▶'}</button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label="다음 곡">⏭</button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label="전체 반복">↻</button></div>
-                <label className="seek-control"><span className="sr-only">재생 위치</span><input aria-label="재생 위치" type="range" min="0" max={progress.duration || 1} value={Math.min(progress.time, progress.duration || 1)} disabled={!progress.duration || activeIdx === null} onChange={e => { const time = Number(e.target.value); playerRef.current?.seekTo?.(time, true); setProgress(v => ({ ...v, time })); }} /><span>{Math.floor(progress.time / 60)}:{String(Math.floor(progress.time % 60)).padStart(2, '0')}</span></label>
-                {resume && activeIdx === null && <button onClick={() => { resumeTimeRef.current = resume.time; setActiveIdx(resume.index); setResume(null); }}>이어듣기</button>}
+            <section className="transport" aria-label={t("재생 컨트롤")}>
+                <div className="now-playing"><span className="eyebrow">{playing ? 'NOW PLAYING' : 'READY TO PLAY'}</span><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : t("표지를 누르고 취향을 들어보세요")}</strong></div>
+                <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label={t("이전 곡")}><Icon name="previous" /></button><button className="primary" aria-label={playing ? t("일시정지") : t("재생")} disabled={!links.some(Boolean)} onClick={() => activeIdx === null ? setActiveIdx(links.findIndex(Boolean)) : togglePlay(activeIdx)}><Icon name={playing ? "pause" : "play"} size={22} /></button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label={t("다음 곡")}><Icon name="next" /></button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label={t("전체 반복")}><Icon name="repeat" /></button></div>
+                <label className="seek-control"><span className="sr-only">{t("재생 위치")}</span><input aria-label={t("재생 위치")} type="range" min="0" max={progress.duration || 1} value={Math.min(progress.time, progress.duration || 1)} disabled={!progress.duration || activeIdx === null} onChange={e => { const time = Number(e.target.value); playerRef.current?.seekTo?.(time, true); setProgress(v => ({ ...v, time })); }} /><span>{Math.floor(progress.time / 60)}:{String(Math.floor(progress.time % 60)).padStart(2, '0')}</span></label>
+                {resume && activeIdx === null && <button onClick={() => { resumeTimeRef.current = resume.time; setActiveIdx(resume.index); setResume(null); }}>{t("이어듣기")}</button>}
                 {activeIdx !== null && <a className="youtube-link" href={`https://www.youtube.com/watch?v=${links[activeIdx].id}&t=${Math.floor(progress.time)}`} target="_blank" rel="noopener noreferrer">YouTube ↗</a>}
             </section>
         </>
     );
 }
 
-function GridItem({ link, metadata, index, theme, onToggle, cellRef, isActive }) {
+function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, isActive }) {
+    const { t } = useI18n();
     const getClassName = () => {
         let base = `grid-item${isActive ? ' active-cover' : ''}`;
         if (theme === 'classic') {
@@ -536,7 +539,7 @@ function GridItem({ link, metadata, index, theme, onToggle, cellRef, isActive })
     const title = metadata?.title || link.id;
 
     return (
-        <div ref={cellRef} className={getClassName()} onClick={onToggle} role="button" tabIndex={0} aria-label={`${title} 재생`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
+        <div ref={cellRef} className={getClassName()} style={placement ? { gridColumn: `${placement.x + 1} / span ${placement.size}`, gridRow: `${placement.y + 1} / span ${placement.size}` } : undefined} onClick={onToggle} role="button" tabIndex={0} aria-label={t("{{0}} 재생", title)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
             <img
                 src={`https://img.youtube.com/vi/${link.id}/mqdefault.jpg`}
                 loading="lazy"
@@ -553,6 +556,7 @@ function GridItem({ link, metadata, index, theme, onToggle, cellRef, isActive })
 }
 
 function ListItem({ link, metadata, onToggle, isActive }) {
+    const { t } = useI18n();
     if (!link) return <li><span className="empty-li">-</span></li>;
 
     const title = metadata?.title || link.id;
@@ -578,12 +582,13 @@ function BootState() {
 }
 
 export default function Home({ initialPayload }) {
+    const { t } = useI18n();
     return (
         <>
             <Head>
-                <title>Topstertube - 재생 가능한 탑스터</title>
+                <title>{t("Topstertube - 재생 가능한 탑스터")}</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-                <meta name="description" content="유튜브 음악으로 만드는 나만의 재생 가능한 탑스터" />
+                <meta name="description" content={t("유튜브 음악으로 만드는 나만의 재생 가능한 탑스터")} />
                 <link rel="icon" href="/favicon.ico" />
             </Head>
             <PlayerContent initialPayload={initialPayload} />
