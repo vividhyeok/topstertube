@@ -3,7 +3,7 @@ import { useI18n } from '../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export default function SharePanel({ payload }) {
-    const { t, localPath } = useI18n();
+    const { t, locale, localPath } = useI18n();
     const [origin, setOrigin] = useState('');
     const [short, setShort] = useState(null);
     const [busy, setBusy] = useState(true);
@@ -16,7 +16,7 @@ export default function SharePanel({ payload }) {
     const longUrl = `${origin}${localPath('/')}?d=${encodeURIComponent(payload)}`;
     const shortUrl = short?.payload === payload ? `${origin}${localPath(short.path)}` : '';
     const url = shortUrl || longUrl;
-    const imageUrl = `${origin}/api/topster.png?d=${encodeURIComponent(payload)}`;
+    const imageUrl = `${origin}/api/share-card?format=square&lang=${locale}&d=${encodeURIComponent(payload)}`;
     async function copy(text) {
         try { await navigator.clipboard.writeText(text); setMessage(t("복사했습니다.")); }
         catch { setMessage(t("복사 권한이 없습니다. 주소를 길게 눌러 직접 복사해주세요.")); }
@@ -39,14 +39,14 @@ export default function SharePanel({ payload }) {
         attempted.current = payload;
         shorten();
     }, [origin, payload, shorten]);
-    async function download() {
+    async function download(format = 'square') {
         setMessage(t("이미지를 만들고 있습니다…"));
         try {
-            const res = await fetch(imageUrl, { signal: AbortSignal.timeout(60000) });
+            const res = await fetch(format === 'story' ? imageUrl.replace('format=square', 'format=story') : imageUrl, { signal: AbortSignal.timeout(60000) });
             if (!res.ok) throw new Error();
             const objectUrl = URL.createObjectURL(await res.blob());
-            const a = document.createElement('a'); a.href = objectUrl; a.download = 'topstertube.png'; a.click();
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 10000); setMessage(t("이미지를 저장했습니다."));
+            const a = document.createElement('a'); a.href = objectUrl; a.download = format === 'story' ? 'topstertube-story.png' : 'topstertube.png'; a.click();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 10000); setMessage(format === 'story' ? t('스토리 이미지를 저장했습니다. 인스타그램에서 공유 링크 스티커를 추가하세요.') : t('이미지를 저장했습니다.'));
         } catch { setMessage(t("이미지를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.")); }
     }
     return <section className="share-panel" aria-label={t("공유 및 NFC")}>
@@ -60,8 +60,8 @@ export default function SharePanel({ payload }) {
             {!busy && !shortUrl && <button onClick={shorten}>{t("다시 시도")}</button>}
         </div>
         <div className="button-row secondary-actions">
-            <button className="icon-button" aria-label={t("PNG 저장")} title={t("PNG 저장")} onClick={download}><Icon name="download" /></button>
-            <button className="icon-button" aria-label={t("이미지 링크")} title={t("이미지 링크")} onClick={() => copy(imageUrl)}><Icon name="image" /></button>
+            <button className="icon-button" aria-label={t("PNG 저장")} title={t("PNG 저장")} onClick={() => download()}><Icon name="download" /></button>
+            <button className="icon-button" aria-label={t("스토리 이미지 저장")} title={t("스토리 이미지 저장")} onClick={() => download('story')}><Icon name="story" /></button><button className="icon-button" aria-label={t("이미지 링크")} title={t("이미지 링크")} onClick={() => copy(imageUrl)}><Icon name="image" /></button>
             <button className="icon-button" aria-label={t("HTML 복사")} title={t("HTML 복사")} disabled={busy} onClick={() => copy(`<a href="${url}"><img src="${imageUrl}" alt="TopsterTube" style="max-width:100%;height:auto" /></a>`)}><Icon name="code" /></button>
         </div>
         <p className="status-message" role="status">{message}</p>

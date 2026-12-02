@@ -1,3 +1,4 @@
+import Brand from '../components/Brand';
 import Head from 'next/head';
 import { LanguageSwitch, useI18n } from '../lib/i18n';
 import { MAX_TRACKS } from '../lib/mosaic';
@@ -11,7 +12,7 @@ export default function Help() {
     ];
     return <main className="info-page">
         <Head><title>{t('Topstertube 도움말')}</title><meta name="viewport" content="width=device-width, initial-scale=1.0" /></Head>
-        <header className="site-header"><a className="wordmark" href={localPath('/')}>topster<span>tube</span></a><LanguageSwitch /></header>
+        <header className="site-header"><Brand href={localPath('/')} /><LanguageSwitch /></header>
         <h1>{t('음악 Topster를 만들고, 커버를 눌러 바로 들어보세요.')}</h1>
         {steps.map(([title, body]) => <section key={title}><h2>{t(title)}</h2><p>{t(body)}</p></section>)}
         <section><h2>{t('자동 배치와 곡 수 제한')}</h2><p>{t('곡 수와 관계없이 모든 표지를 정사각형 캔버스에 배치합니다. 2·3·5곡은 빈 공간을 남겨 표지를 정사각형으로 유지합니다.')}</p><p>{t('{{0}}곡을 넘으면 일부만 가져오지 않고 중단합니다. 초과 곡을 삭제한 후 다시 가져와주세요.', MAX_TRACKS)}</p></section>

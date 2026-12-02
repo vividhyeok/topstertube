@@ -16,7 +16,20 @@ class RequestError extends Error {
 
 export default async function handler(req, res) {
     try {
-        const q = req.query;
+        const out = await renderTopsterImage(req.query);
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+        res.status(200).send(out);
+    } catch (e) {
+        const status = e.statusCode || 500;
+        if (status >= 500) {
+            console.error(e);
+        }
+        res.status(status).send(status === 400 ? e.message : "Failed to generate image");
+    }
+}
+
+export async function renderTopsterImage(q) {
         const { links, w, h, theme, composition } = decodeRequestQuery(q);
 
         validateLayout({ w, h, theme });
@@ -111,16 +124,7 @@ export default async function handler(req, res) {
             .png()
             .toBuffer();
 
-        res.setHeader("Content-Type", "image/png");
-        res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
-        res.status(200).send(out);
-    } catch (e) {
-        const status = e.statusCode || 500;
-        if (status >= 500) {
-            console.error(e);
-        }
-        res.status(status).send(status === 400 ? e.message : "Failed to generate image");
-    }
+        return out;
 }
 
 function decodeRequestQuery(query) {
@@ -154,8 +158,9 @@ async function renderTile({ videoId, coord }) {
         // Try 16:9 sources to avoid black bars: maxresdefault -> mqdefault
         const sources = [
             `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+            `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`
         ];
 
         let buf = null;
@@ -167,7 +172,10 @@ async function renderTile({ videoId, coord }) {
         if (!buf) throw new Error("No image found");
 
         const size = Math.round(coord.size);
-        const tileBuffer = await sharp(buf)
+        const metadata = await sharp(buf).metadata();
+        const ratio = metadata.width / metadata.height;
+        const contentHeight = ratio > 1.25 && ratio < 1.45 ? Math.round(metadata.width * 9 / 16) : metadata.height;
+        const tileBuffer = await sharp(buf).extract({ left: 0, top: Math.floor((metadata.height - contentHeight) / 2), width: metadata.width, height: contentHeight })
             .resize(size, size, { fit: "cover", position: "centre" })
             .modulate({ brightness: 1.02 })
             .sharpen()
@@ -192,7 +200,9 @@ async function fetchImageBuffer(url) {
         if (contentType && !contentType.startsWith("image/")) return null;
 
         const ab = await res.arrayBuffer();
-        return Buffer.from(ab);
+        const buffer = Buffer.from(ab);
+        const metadata = await sharp(buffer).metadata();
+        return metadata.width >= 320 ? buffer : null;
     } catch (error) {
         return null;
     } finally {

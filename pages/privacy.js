@@ -1,3 +1,4 @@
+import Brand from '../components/Brand';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
 import Head from 'next/head';
 
@@ -28,9 +29,9 @@ export default function Privacy() {
                 <title>{t("Topstertube 개인정보 처리 안내")}</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
                 <meta name="description" content={t("Topstertube의 데이터 처리 방식 안내")} />
-                <link rel="icon" href="/favicon.ico" />
+
             </Head>
-            <main className="info-page"><header className="site-header"><a className="wordmark" href={localPath("/")}>topster<span>tube</span></a><LanguageSwitch /></header>
+            <main className="info-page"><header className="site-header"><Brand href={localPath("/")} /><LanguageSwitch /></header>
                 <section className="help-hero help-animate">
                     <p className="help-kicker">Privacy</p>
                     <h1>{t("Topstertube 개인정보 처리 안내")}</h1>

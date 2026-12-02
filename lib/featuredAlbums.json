@@ -1,0 +1,74 @@
+[
+  {
+    "artist": "Radiohead",
+    "title": "In Rainbows",
+    "genre": "alternative",
+    "src": "/featured/1109714933.webp",
+    "source": "https://music.apple.com/us/album/in-rainbows/1109714933?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/dd/50/c7/dd50c790-99ac-d3d0-5ab8-e3891fb8fd52/634904032463.png/600x600bb.jpg"
+  },
+  {
+    "artist": "Daft Punk",
+    "title": "Discovery",
+    "genre": "electronic",
+    "src": "/featured/697194953.webp",
+    "source": "https://music.apple.com/us/album/discovery/697194953?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Kendrick Lamar",
+    "title": "To Pimp a Butterfly",
+    "genre": "hip-hop",
+    "src": "/featured/1440871877.webp",
+    "source": "https://music.apple.com/us/album/to-pimp-a-butterfly/1440871877?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/b5/a6/91/b5a69171-5232-3d5b-9c15-8963802f83dd/15UMGIM15814.rgb.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Miles Davis",
+    "title": "Kind of Blue",
+    "genre": "jazz",
+    "src": "/featured/268443092.webp",
+    "source": "https://music.apple.com/us/album/kind-of-blue/268443092?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Stevie Wonder",
+    "title": "Songs In The Key Of Life",
+    "genre": "soul",
+    "src": "/featured/6829015491.webp",
+    "source": "https://music.apple.com/us/album/songs-in-the-key-of-life/6829015491?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d1/f4/bb/d1f4bbe5-bac3-2cdb-eebb-bb30b0fbde4e/19UMGIM40715.rgb.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Fleetwood Mac",
+    "title": "Rumours",
+    "genre": "rock",
+    "src": "/featured/594061854.webp",
+    "source": "https://music.apple.com/us/album/rumours/594061854?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/13/ba/4d13bac3-d3d5-7581-2c74-034219eadf2b/081227970949.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "HYUKOH",
+    "title": "23",
+    "genre": "indie",
+    "src": "/featured/1450778313.webp",
+    "source": "https://music.apple.com/us/album/23/1450778313?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/20/de/43/20de43fe-733e-3734-cab9-7bd787411260/Cover_HYUKOH_23.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Massive Attack",
+    "title": "Mezzanine (Deluxe)",
+    "genre": "trip-hop",
+    "src": "/featured/1428684976.webp",
+    "source": "https://music.apple.com/us/album/mezzanine-deluxe/1428684976?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/8a/c1/04/8ac104fb-d37e-1433-5d2e-805710d7a7c4/00602567930983.rgb.jpg/600x600bb.jpg"
+  },
+  {
+    "artist": "Sade",
+    "title": "Love Deluxe",
+    "genre": "r&b",
+    "src": "/featured/158796559.webp",
+    "source": "https://music.apple.com/us/album/love-deluxe/158796559?uo=4",
+    "artworkSource": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/18/c8/d7/18c8d7bc-8491-09e6-df0d-6e0a83ead680/mzi.wsikzifg.jpg/600x600bb.jpg"
+  }
+]

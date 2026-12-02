@@ -1,3 +1,6 @@
+import Cover from '../components/Cover';
+import PageMetadata from '../components/PageMetadata';
+import Brand from '../components/Brand';
 import Icon from '../components/Icon';
 import { useI18n, LanguageSwitch } from '../lib/i18n';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
@@ -71,6 +74,7 @@ function PlayerContent({ initialPayload }) {
     repeatRef.current = repeat;
     const resumeTimeRef = useRef(null);
     const dockRef = useRef(null);
+    const stageRef = useRef(null);
     const failedTracks = useRef(new Set());
     const payload = encodeTopsterData({ ...gridConfig, links });
 
@@ -185,31 +189,16 @@ function PlayerContent({ initialPayload }) {
     }, [clearBufferTimer, t]);
 
     const positionOverlay = useCallback(() => {
-        const idx = activeIdxRef.current;
         const overlay = overlayRef.current;
-        const grid = gridRef.current;
-        if (!overlay || !grid) return;
-        if (idx === null) {
-            overlay.style.display = 'none';
-            return;
-        }
-
-        const cell = cellRefs.current[idx];
-        if (!cell) return;
-        const gridRect = grid.parentElement.getBoundingClientRect();
-        let cellRect = cell.getBoundingClientRect();
-        const dock = dockRef.current;
-        const useDock = viewRef.current !== 'topster' || cellRect.width < 200 || cellRect.height < 200;
-        if (dock) {
-            dock.hidden = !useDock;
-            if (useDock) cellRect = dock.getBoundingClientRect();
-        }
-
+        if (!overlay) return;
+        const target = viewRef.current === 'player' ? stageRef.current : dockRef.current;
+        if (activeIdxRef.current === null || !target || target.hidden) { overlay.style.display = 'none'; return; }
+        const rect = target.getBoundingClientRect();
         overlay.style.display = 'block';
-        overlay.style.left = `${cellRect.left - gridRect.left}px`;
-        overlay.style.top = `${cellRect.top - gridRect.top}px`;
-        overlay.style.width = `${cellRect.width}px`;
-        overlay.style.height = `${cellRect.height}px`;
+        overlay.style.left = `${rect.left}px`;
+        overlay.style.top = `${rect.top}px`;
+        overlay.style.width = `${rect.width}px`;
+        overlay.style.height = `${rect.height}px`;
     }, []);
 
     const handlePlaybackError = useCallback((event) => {
@@ -418,12 +407,16 @@ function PlayerContent({ initialPayload }) {
 
         const observer = new ResizeObserver(sync);
         observer.observe(gridEl);
+        if (stageRef.current) observer.observe(stageRef.current);
+        if (dockRef.current) { observer.observe(dockRef.current); observer.observe(dockRef.current.parentElement); }
+        window.addEventListener('scroll', positionOverlay, { passive: true });
         window.addEventListener('resize', sync);
         window.addEventListener('orientationchange', sync);
         sync();
 
         return () => {
             observer.disconnect();
+            window.removeEventListener('scroll', positionOverlay);
             window.removeEventListener('resize', sync);
             window.removeEventListener('orientationchange', sync);
         };
@@ -447,9 +440,9 @@ function PlayerContent({ initialPayload }) {
 
     return (
         <>
-            <header className="player-header"><a className="wordmark" href={localPath("/")}>topster<span>tube</span><i /></a><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
+            <header className="player-header"><Brand href={localPath("/")} /><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
             {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
-            <section className="collection-heading"><div><h1>{t("나의 탑스터")}</h1><span className="muted">{links.filter(Boolean).length}{t("곡")}</span></div><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
+            <section className="collection-heading"><div><h1 className="sr-only">TopsterTube</h1><span className="collection-count">{links.filter(Boolean).length}{t("곡")}</span></div><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
             <main className={`main-container view-${view}`}>
                 <div
                     ref={gridRef}
@@ -477,8 +470,8 @@ function PlayerContent({ initialPayload }) {
                     ))}
 
                 </div>
-                <div ref={dockRef} className="video-dock" hidden />
-                <div ref={overlayRef} className="player-overlay" style={{ position: 'absolute', display: 'none', zIndex: 5, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
+                <div ref={stageRef} className="player-stage" hidden={view !== 'player' || activeIdx === null} />
+                <div ref={overlayRef} className="player-overlay" style={{ position: 'fixed', display: 'none', zIndex: 25, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
                 {view === 'player' && activeIdx === null && <div className="player-empty"><p>{t("이 탑스터를 순서대로 들어보세요.")}</p><button className="primary" disabled={!links.some(Boolean)} onClick={() => setActiveIdx(links.findIndex(Boolean))}>{t("첫 곡 듣기")}</button></div>}
                 <div className="list-container" style={{ maxHeight: gridHeight }}>
                     <div className="section-heading"><h2>{t("트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
@@ -507,9 +500,8 @@ function PlayerContent({ initialPayload }) {
                         )}
                     </div>
                 )}
-                <details className="play-help-text"><summary>{t("재생 안내")}</summary><p>{t("표지나 곡 제목을 누르면 재생됩니다. 비공개·외부 재생 제한 영상은 건너뜁니다. 화면 잠금이나 앱 전환 시 재생이 중단될 수 있습니다.")}</p></details>
             </div>
-            <section className="transport" aria-label={t("재생 컨트롤")}>
+            <section className={`transport ${activeIdx !== null && view !== 'player' ? 'with-video' : ''}`} aria-label={t("재생 컨트롤")}><div ref={dockRef} className="transport-video" hidden={activeIdx === null || view === 'player'} />
                 <div className="now-playing"><span className="eyebrow">{playing ? 'NOW PLAYING' : 'READY TO PLAY'}</span><strong>{activeIdx !== null ? metadata[links[activeIdx]?.id]?.title || links[activeIdx]?.id : t("표지를 누르고 취향을 들어보세요")}</strong></div>
                 <div className="transport-buttons"><button onClick={previous} disabled={activeIdx === null} aria-label={t("이전 곡")}><Icon name="previous" /></button><button className="primary" aria-label={playing ? t("일시정지") : t("재생")} disabled={!links.some(Boolean)} onClick={() => activeIdx === null ? setActiveIdx(links.findIndex(Boolean)) : togglePlay(activeIdx)}><Icon name={playing ? "pause" : "play"} size={22} /></button><button onClick={advanceNext} disabled={!links.some(Boolean)} aria-label={t("다음 곡")}><Icon name="next" /></button><button aria-pressed={repeat} onClick={() => setRepeat(!repeat)} aria-label={t("전체 반복")}><Icon name="repeat" /></button></div>
                 <label className="seek-control"><span className="sr-only">{t("재생 위치")}</span><input aria-label={t("재생 위치")} type="range" min="0" max={progress.duration || 1} value={Math.min(progress.time, progress.duration || 1)} disabled={!progress.duration || activeIdx === null} onChange={e => { const time = Number(e.target.value); playerRef.current?.seekTo?.(time, true); setProgress(v => ({ ...v, time })); }} /><span>{Math.floor(progress.time / 60)}:{String(Math.floor(progress.time % 60)).padStart(2, '0')}</span></label>
@@ -540,17 +532,7 @@ function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, 
 
     return (
         <div ref={cellRef} className={getClassName()} style={placement ? { gridColumn: `${placement.x + 1} / span ${placement.size}`, gridRow: `${placement.y + 1} / span ${placement.size}` } : undefined} onClick={onToggle} role="button" tabIndex={0} aria-label={t("{{0}} 재생", title)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
-            <img
-                src={`https://img.youtube.com/vi/${link.id}/mqdefault.jpg`}
-                loading="lazy"
-                decoding="async"
-                alt={title}
-                title={title}
-                onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = `https://img.youtube.com/vi/${link.id}/hqdefault.jpg`;
-                }}
-            />
+            <Cover id={link.id} alt={title} priority={index === 0} />
         </div>
     );
 }
@@ -581,17 +563,31 @@ function BootState() {
     return <main className="boot-state" aria-hidden="true" />;
 }
 
-export default function Home({ initialPayload }) {
+export default function Home({ initialPayload, sharePayload }) {
     const { t } = useI18n();
     return (
         <>
             <Head>
-                <title>{t("Topstertube - 재생 가능한 탑스터")}</title>
+                <title>{t("TopsterTube — 플레이리스트를 탑스터로.")}</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
                 <meta name="description" content={t("유튜브 음악으로 만드는 나만의 재생 가능한 탑스터")} />
-                <link rel="icon" href="/favicon.ico" />
+
             </Head>
+            <PageMetadata payload={initialPayload || sharePayload} />
             <PlayerContent initialPayload={initialPayload} />
         </>
     );
+}
+
+export async function getServerSideProps({ query, res }) {
+    // Social crawlers need collection metadata before client JavaScript runs.
+    let sharePayload = null;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) params.set(key, Array.isArray(value) ? value[0] : value);
+    if (hasTopsterParams(params)) {
+        const data = decodeTopsterSearchParams(params);
+        if (data.links.some(Boolean)) sharePayload = encodeTopsterData(data);
+    }
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    return { props: { sharePayload } };
 }
