@@ -107,6 +107,7 @@ test('player controls reuse one iframe, pause, advance and restore position', as
             let state = 1, time = options.playerVars.start || 0;
             window.lastPlayerStart = time;
             const player = { playVideo() { state = 1; options.events.onStateChange({ data: 1 }); }, pauseVideo() { state = 2; options.events.onStateChange({ data: 2 }); }, stopVideo() { state = 0; }, getPlayerState() { return state; }, getCurrentTime() { return window.playbackTime ?? time; }, getDuration() { return 240; }, seekTo(t) { time = t; }, loadVideoById(v) { time = v.startSeconds; player.playVideo(); }, destroy() { frame.remove(); } };
+            window.endCurrentTrack = () => { state = 0; options.events.onStateChange({ data: 0 }); };
             setTimeout(() => options.events.onReady({ target: player }), 10); return player;
         } };
     });
@@ -114,10 +115,13 @@ test('player controls reuse one iframe, pause, advance and restore position', as
     await page.getByRole('button', { name: '재생', exact: true }).click();
     await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
-    await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible();
-    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    await page.getByRole('button', { name: '재생', exact: true }).click();
     await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+    await page.evaluate(() => window.endCurrentTrack());
+    await expect(page.locator('#track-list li').nth(1)).toContainText('▶');
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.getByRole('button', { name: '이전 곡', exact: true }).click();
+    await expect(page.locator('#track-list li').first()).toContainText('▶');
     await page.getByRole('button', { name: '일시정지', exact: true }).click();
     await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '다음 곡', exact: true }).click();

@@ -164,10 +164,7 @@ function PlayerContent({ initialPayload }) {
             try { sessionStorage.setItem('topstertube:playback', JSON.stringify({ payload, index: activeIdxRef.current, time })); } catch { /* Storage is optional. */ }
         };
         const timer = setInterval(() => { if (!document.hidden) sample(); }, 1000);
-        const visibility = () => {
-            sample(); clearBufferTimer();
-            if (document.hidden && !isSoundCloudId(linksRef.current[activeIdxRef.current]?.id)) playerRef.current?.pauseVideo?.();
-        };
+        const visibility = () => { sample(); clearBufferTimer(); };
         document.addEventListener('visibilitychange', visibility);
         window.addEventListener('pagehide', sample);
         return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', sample); };
@@ -183,7 +180,7 @@ function PlayerContent({ initialPayload }) {
         });
         else session.metadata = null;
         session.playbackState = activeIdx === null ? 'none' : playing ? 'playing' : 'paused';
-        const actions = { play: () => { if (!document.hidden || isSoundCloudId(linksRef.current[activeIdxRef.current]?.id)) playerRef.current?.playVideo?.(); }, pause: () => playerRef.current?.pauseVideo?.(), previoustrack: previous, nexttrack: advanceNext, seekto: (event) => playerRef.current?.seekTo?.(event.seekTime, true) };
+        const actions = { play: () => playerRef.current?.playVideo?.(), pause: () => playerRef.current?.pauseVideo?.(), previoustrack: previous, nexttrack: advanceNext, seekto: (event) => playerRef.current?.seekTo?.(event.seekTime, true) };
         for (const [action, handler] of Object.entries(actions)) { try { session.setActionHandler(action, handler); } catch { /* Browser-dependent. */ } }
         return () => { for (const action of Object.keys(actions)) { try { session.setActionHandler(action, null); } catch {} } session.metadata = null; session.playbackState = 'none'; };
     }, [activeIdx, links, metadata, playing, previous, advanceNext]);
@@ -242,11 +239,6 @@ function PlayerContent({ initialPayload }) {
 
     const handlePlayerStateChange = useCallback((event) => {
         const state = Number(event?.data);
-        if (state === 1 && document.hidden && !isSoundCloudId(linksRef.current[activeIdxRef.current]?.id)) {
-            playerRef.current?.pauseVideo?.();
-            setPlaying(false);
-            return;
-        }
         setPlaying(state === 1);
         if (state === 0) {
             clearBufferTimer();
@@ -387,7 +379,7 @@ function PlayerContent({ initialPayload }) {
                         videoId: link.id,
                         playerVars: {
                             start: startSeconds,
-                            autoplay: provider === 'youtube' && document.hidden ? 0 : 1,
+                            autoplay: 1,
                             playsinline: 1,
                             origin: window.location.origin,
                         },
@@ -396,7 +388,6 @@ function PlayerContent({ initialPayload }) {
                                 const latest = linksRef.current[activeIdxRef.current];
                                 if (!latest || isSoundCloudId(latest.id) !== (provider === 'soundcloud')) { e.target.stopVideo(); return; }
                                 if (latest.id !== link.id) { e.target.loadVideoById({ videoId: latest.id, startSeconds: latest.t }); return; }
-                                if (provider === 'youtube' && document.hidden) { e.target.pauseVideo(); return; }
                                 try { e.target.playVideo(); } catch (error) {
                                     setPlaybackStatus({ message: t("재생을 시작하려면 한 번 더 눌러주세요."), canRetry: true });
                                 }
@@ -446,6 +437,8 @@ function PlayerContent({ initialPayload }) {
         window.addEventListener('scroll', positionOverlay, { passive: true });
         window.addEventListener('resize', sync);
         window.addEventListener('orientationchange', sync);
+        window.visualViewport?.addEventListener('resize', positionOverlay);
+        window.visualViewport?.addEventListener('scroll', positionOverlay);
         sync();
 
         return () => {
@@ -453,6 +446,8 @@ function PlayerContent({ initialPayload }) {
             window.removeEventListener('scroll', positionOverlay);
             window.removeEventListener('resize', sync);
             window.removeEventListener('orientationchange', sync);
+            window.visualViewport?.removeEventListener('resize', positionOverlay);
+            window.visualViewport?.removeEventListener('scroll', positionOverlay);
         };
     }, [positionOverlay, links]);
 
