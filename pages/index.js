@@ -72,6 +72,13 @@ function PlayerContent({ initialPayload }) {
     const [covers, setCovers] = useState([]);
     const hasAlbums = covers.some(cover => cover?.album);
     const links = useMemo(() => hasAlbums ? flattenCollection(covers) : covers, [covers, hasAlbums]);
+    const albumGroups = useMemo(() => {
+        if (!hasAlbums) return [];
+        const groups = covers.map((cover, index) => ({ cover, index, tracks: [] }));
+        links.forEach((link, index) => groups[link.coverIndex].tracks.push({ link, index }));
+        return groups.filter(group => group.cover);
+    }, [covers, links, hasAlbums]);
+    const [expandedAlbums, setExpandedAlbums] = useState([]);
     const [gridConfig, setGridConfig] = useState({ w: 3, h: 3, theme: 'grid' });
     const mosaic = useMemo(() => gridConfig.theme === 'mosaic' ? createMosaic(covers.length, gridConfig.composition) : null, [gridConfig.theme, gridConfig.composition, covers.length]);
     const [activeIdx, setActiveIdx] = useState(null);
@@ -313,6 +320,7 @@ function PlayerContent({ initialPayload }) {
 
         const { links: loadedLinks, w, h, theme, composition } = decodeTopsterSearchParams(searchParams);
         setActiveIdx(null); setResume(null); setMetadata({}); failedTracks.current.clear();
+        setExpandedAlbums([]);
         setView('topster');
         cellRefs.current = new Array(loadedLinks.length).fill(null);
         setCovers(loadedLinks);
@@ -325,7 +333,8 @@ function PlayerContent({ initialPayload }) {
             return;
         }
 
-        const candidates = hasAlbums && view !== 'list' ? [...covers.filter(Boolean), links[activeIdx], links[(activeIdx ?? -1) + 1]].filter(Boolean) : links.filter(Boolean);
+        const candidates = hasAlbums ? [...covers.filter(Boolean), links[activeIdx], links[(activeIdx ?? -1) + 1],
+            ...(view === 'list' ? links.filter(link => expandedAlbums.includes(link.coverIndex)) : [])].filter(Boolean) : links.filter(Boolean);
         const videoIds = Array.from(new Set(candidates.map(link => link.id))).filter(id => !metadataRef.current[id]);
         if (videoIds.length === 0) {
             return;
@@ -346,7 +355,7 @@ function PlayerContent({ initialPayload }) {
             cancelled = true;
             controller.abort();
         };
-    }, [links, covers, hasAlbums, activeIdx, view, hasSharedTopster]);
+    }, [links, covers, hasAlbums, activeIdx, view, expandedAlbums, hasSharedTopster]);
 
     useEffect(() => {
         clearBufferTimer();
@@ -521,14 +530,21 @@ function PlayerContent({ initialPayload }) {
                 <div ref={overlayRef} className="player-overlay" style={{ position: 'fixed', display: 'none', zIndex: 25, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
                 {view === 'player' && activeIdx === null && <div className="player-empty"><p>{t("이 탑스터를 순서대로 들어보세요.")}</p><button className="primary" disabled={!links.some(Boolean)} onClick={() => setActiveIdx(links.findIndex(Boolean))}>{t("첫 곡 듣기")}</button></div>}
                 <div className="list-container" style={{ maxHeight: gridHeight }}>
-                    <div className="section-heading"><h2>{t(hasAlbums ? "앨범 수록곡" : "트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
+                    <div className="section-heading"><h2>{t(hasAlbums ? "앨범 목록" : "트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
                     <ol id="track-list">
-                        {links.map((link, i) => (
+                        {hasAlbums ? albumGroups.map(group => group.cover.album ? <AlbumListItem
+                            key={group.index}
+                            group={group}
+                            metadata={metadata}
+                            activeIdx={activeIdx}
+                            open={expandedAlbums.includes(group.index)}
+                            onExpand={open => setExpandedAlbums(current => current.includes(group.index) === open ? current : open ? [...current, group.index] : current.filter(index => index !== group.index))}
+                            onToggle={togglePlay}
+                        /> : <ListItem key={group.index} link={group.cover} metadata={metadata[group.cover.id]} onToggle={() => togglePlay(group.tracks[0].index)} isActive={activeIdx === group.tracks[0].index} />) : links.map((link, i) => (
                             <ListItem
                                 key={i}
                                 link={link}
                                 metadata={link ? metadata[link.id] : null}
-                                albumHeading={hasAlbums && (i === 0 || links[i - 1]?.coverIndex !== link.coverIndex) ? coverMetadata(covers[link.coverIndex], metadata, t('앨범 {{0}}', link.coverIndex + 1)).title : null}
                                 onToggle={() => togglePlay(i)}
                                 isActive={activeIdx === i}
                             />
@@ -586,7 +602,24 @@ function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, 
     );
 }
 
-function ListItem({ link, metadata, onToggle, isActive, albumHeading }) {
+function AlbumListItem({ group, metadata, activeIdx, open, onExpand, onToggle }) {
+    const { t } = useI18n();
+    const info = coverMetadata(group.cover, metadata, t('앨범 {{0}}', group.index + 1));
+    return <li className="album-list-item">
+        <details open={open} onToggle={event => onExpand(event.currentTarget.open)}>
+            <summary className="album-summary" aria-expanded={open} aria-controls={`album-tracks-${group.index}`}>
+                <Cover id={group.cover.id} src={info.artwork} alt="" />
+                <span className="album-summary-info"><strong className="album-list-heading">{info.title}</strong>{info.author && <span className="album-summary-artist">{info.author}</span>}</span>
+                <span className="album-summary-count">{t('{{0}}곡', group.tracks.length)}</span><span className="album-chevron" aria-hidden="true" />
+            </summary>
+            <ol id={`album-tracks-${group.index}`} className="album-tracks" aria-label={t('{{0}} 수록곡', info.title)}>
+                {open && group.tracks.map(({ link, index }) => <ListItem key={index} link={link} metadata={metadata[link.id]} onToggle={() => onToggle(index)} isActive={activeIdx === index} />)}
+            </ol>
+        </details>
+    </li>;
+}
+
+function ListItem({ link, metadata, onToggle, isActive }) {
     const { t } = useI18n();
     if (!link) return <li><span className="empty-li">-</span></li>;
 
@@ -595,7 +628,6 @@ function ListItem({ link, metadata, onToggle, isActive, albumHeading }) {
 
     return (
         <li style={isActive ? { backgroundColor: '#111' } : {}}>
-            {albumHeading && <h3 className="album-list-heading">{albumHeading}</h3>}
             <a
                 href="#"
                 onClick={(e) => {

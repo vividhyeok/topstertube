@@ -73,7 +73,8 @@ test('12 + 20 tracks become two album covers; reorder, undo, recover, edit and p
     expect(JSON.parse(Buffer.from(draft.slice(3), 'base64url').toString())[0]).toMatch(/^v2:m:/);
     await page.getByRole('link', { name: '내 탑스터 재생하기' }).click();
     await expect(page.locator('.grid-item')).toHaveCount(2);
-    await expect(page.locator('#track-list li a')).toHaveCount(32);
+    await expect(page.locator('.album-summary')).toHaveCount(2);
+    await expect(page.locator('#track-list li a')).toHaveCount(0);
     await page.locator('.grid-item').first().click();
     await expect.poll(() => page.evaluate(() => window.playedIds.at(-1))).toBe(first[0]);
     for (let i = 1; i < 12; i++) {
@@ -89,6 +90,48 @@ test('12 + 20 tracks become two album covers; reorder, undo, recover, edit and p
     await page.getByRole('button', { name: '전체 삭제', exact: true }).click();
     await page.getByRole('button', { name: '실행 취소', exact: true }).click();
     await expect(page.locator('.workspace-count')).toContainText('총 32곡');
+});
+
+test('album List expands on demand, supports keyboard and plays the selected album track', async ({ page }) => {
+    await installPlayer(page);
+    const requested = [];
+    page.on('request', request => {
+        if (request.url().startsWith('https://noembed.com/')) requested.push(new URL(new URL(request.url()).searchParams.get('url')).searchParams.get('v'));
+    });
+    await page.goto('/ko?d=' + albumPayload([first, second], ['첫 앨범', '두 번째 앨범']));
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await expect(page.locator('.album-summary')).toHaveCount(2);
+    await expect(page.locator('.album-summary').first()).toContainText('12곡');
+    await expect(page.locator('.album-summary').nth(1)).toContainText('20곡');
+    await expect(page.locator('#track-list li a')).toHaveCount(0);
+    expect(requested).not.toContain(first[1]);
+    await page.locator('.album-summary').first().click();
+    await expect(page.locator('#album-tracks-0 > li')).toHaveCount(12);
+    await expect.poll(() => requested.includes(first[1])).toBe(true);
+    expect(await page.evaluate(() => window.playedIds)).toEqual([]);
+    await page.locator('.album-summary').first().click();
+    await expect(page.locator('#album-tracks-0 > li')).toHaveCount(0);
+    await page.locator('.album-summary').nth(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#album-tracks-1 > li')).toHaveCount(20);
+    await expect(page.locator('.album-summary').nth(1)).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#album-tracks-1 li a').nth(1).click();
+    await expect.poll(() => page.evaluate(() => window.playedIds.at(-1))).toBe(second[1]);
+    await page.getByRole('button', { name: '다음 곡', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.playedIds.at(-1))).toBe(second[2]);
+    await page.locator('.album-summary').nth(1).click();
+    await expect(page.locator('#track-list li a')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeVisible();
+    for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.getByRole('button', { name: '재생 종료', exact: true }).click();
+    await page.getByRole('link', { name: 'Switch to English', exact: true }).click();
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Albums', exact: true })).toBeVisible();
+    await expect(page.locator('.album-summary').first()).toContainText('12 tracks');
+    await expect(page.locator('#track-list li a')).toHaveCount(0);
 });
 
 test('album imports are atomic, multiple links group separately and track mode still replaces', async ({ page }) => {

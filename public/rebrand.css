@@ -356,7 +356,22 @@ textarea::placeholder { color: #9c9c9c; }
 .import-mode button { min-height: 44px; min-width: 84px; padding: 8px 18px; font-size: 15px; box-shadow: none; border: 0; background: transparent; color: #aaa; }
 .import-mode button[aria-pressed="true"] { background: #ddd; color: #151515; }
 .album-track-count { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 400; color: #aaa; white-space: nowrap; }
-.album-list-heading { margin: 18px 0 6px; font-size: 16px; font-weight: 550; color: #eee; }
+#track-list > .album-list-item { display: block; padding: 0; counter-increment: none; }
+#track-list > .album-list-item::before { content: none; }
+.album-summary { display: flex; align-items: center; gap: 14px; min-height: 80px; padding: 12px 4px; cursor: pointer; list-style: none; }
+.album-summary::-webkit-details-marker { display: none; }
+.album-summary > .cover-art { flex: none; width: 48px; height: 48px; }
+.album-summary-info { flex: 1; min-width: 0; }
+.album-list-heading { display: block; margin: 0; font-size: 16px; line-height: 1.5; font-weight: 550; color: #eee; overflow-wrap: anywhere; }
+.album-summary-artist { display: block; margin-top: 2px; font-size: 14px; color: #aaa; overflow-wrap: anywhere; }
+.album-summary-count { flex: none; font-size: 14px; color: #aaa; white-space: nowrap; }
+.album-chevron { flex: none; width: 8px; height: 8px; margin: 0 8px 4px 2px; border-right: 1.5px solid #aaa; border-bottom: 1.5px solid #aaa; transform: rotate(45deg); }
+details[open] > .album-summary .album-chevron { transform: rotate(225deg); margin-bottom: -4px; }
+.album-tracks { margin: 0; padding: 0 4px 12px 18px; list-style: none; counter-reset: album-track; }
+#track-list .album-tracks > li { counter-increment: album-track; }
+#track-list .album-tracks > li::before { content: counter(album-track); flex: none; }
+#track-list .album-tracks > li:last-child { border-bottom: 0; }
+@media(max-width:430px) { .album-summary { gap: 10px; } .album-summary > .cover-art { width: 44px; height: 44px; } .album-tracks { padding-left: 8px; } }
 @media(max-width:850px) {
     .player-header .collection-count .album-track-count { display: block; margin: 2px 0 0; font-size: 12px; }
     .workspace-count { flex-wrap: wrap; }
