@@ -55,6 +55,11 @@ export default function Editor({ initialData, startFresh = false }) {
     const [metadata, setMetadata] = useState({});
     const helper = useRef(null);
     const cleanupImport = useRef(null);
+    useEffect(() => {
+        if (busy || !importOpen || importMode !== 'album') return;
+        const frame = requestAnimationFrame(() => inputRef.current?.focus());
+        return () => cancelAnimationFrame(frame);
+    }, [busy, importOpen, importMode, tracks.length]);
     const settings = layoutData(layout);
     const payload = encodeTopsterData({ ...settings, links: tracks, composition });
     const used = tracks.slice(0, settings.capacity).filter(Boolean).length;
@@ -236,7 +241,7 @@ export default function Editor({ initialData, startFresh = false }) {
             if (collectionTrackCount(next) > MAX_COLLECTION_TRACKS) throw new Error(t('전체 수록곡은 최대 {{0}}곡까지 담을 수 있습니다. 기존 탑스터는 유지됩니다.', MAX_COLLECTION_TRACKS));
             if (encodeTopsterData({ theme: 'mosaic', links: next }).length > MAX_PAYLOAD_LENGTH) throw new Error(t('앨범 데이터가 너무 큽니다. 일부 앨범을 줄여주세요. 기존 탑스터는 유지됩니다.'));
             if (shouldAppend) change(next, true); else replaceTracks(next);
-            setInput(''); setAppend(false); setImportOpen(false);
+            setInput(''); setAppend(false); setImportOpen(isAlbum);
             setStatus(isAlbum ? t('앨범 {{0}}개를 추가했습니다. 총 {{1}}곡.', imported.length, collectionTrackCount(next)) : shouldAppend ? t('{{0}}곡을 추가했습니다.{{1}}', imported.length, '') : t('{{0}}곡으로 교체했습니다.', imported.length));
         } catch (error) { if (!cancelledImport.current) setStatus(t(error.message || '목록을 불러오지 못했습니다.')); }
         finally { cleanupImport.current = null; setBusy(false); }
@@ -247,6 +252,7 @@ export default function Editor({ initialData, startFresh = false }) {
                     <label className="sr-only" htmlFor="music-input">{t("음악 링크")}</label>
                     <textarea ref={inputRef} id="music-input" value={input} onChange={e => setInput(e.target.value)} placeholder={t(importMode === 'album' ? "유튜브 뮤직 앨범 / 사클 플레이리스트 링크 입력" : "유튜브 뮤직 / 사클 플레이리스트 링크 입력")} rows={2} autoFocus={used > 0} disabled={busy} aria-describedby="import-status" />
                     <div className="button-row"><button className="primary import-button" aria-label={busy ? t("불러오는 중…") : t("+ 음악 추가")} disabled={busy || !input.trim()} type="submit"><Icon name="plus" /><span>{busy ? t("불러오는 중…") : importMode === 'album' ? t('앨범 추가') : used && !append ? t('새 목록으로 교체') : t("가져오기")}</span></button>{!used && importMode === 'track' && <button type="button" disabled={busy} className="text-button" onClick={() => { change(demo.map(id => ({ id, t: 0 })), true); setStatus(t("샘플을 넣었습니다. 표지를 눌러 편집해보세요.")); }}>{t("샘플로 시작하기")}</button>}</div>
+                    {used > 0 && importMode === 'album' && <button type="button" disabled={busy} onClick={() => setImportOpen(false)}>{t('추가 완료')}</button>}
                     {used > 0 && importMode === 'track' && <label className="import-option"><input type="checkbox" checked={append} disabled={busy} onChange={event => setAppend(event.target.checked)} />{t('기존 목록에 추가')}</label>}
                 </form>
                 <div ref={helper} className="import-player" hidden={!busy} />

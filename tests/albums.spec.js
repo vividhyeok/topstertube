@@ -46,8 +46,16 @@ test('12 + 20 tracks become two album covers; reorder, undo, recover, edit and p
     await page.goto('/ko?new=1');
     await addAlbum(page, 12);
     await expect(page.locator('.editor-grid > button')).toHaveCount(1);
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('음악 링크', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeFocused();
     await addAlbum(page, 20);
     await expect(page.locator('.editor-grid > button')).toHaveCount(2);
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('음악 링크', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeFocused();
+    await page.getByRole('button', { name: '추가 완료', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('.workspace-count')).toContainText('총 32곡');
     await page.getByRole('button', { name: '1번 앨범 편집', exact: true }).click();
     await page.getByLabel('앨범 이름', { exact: true }).fill('첫 번째 앨범');
@@ -87,7 +95,7 @@ test('album imports are atomic, multiple links group separately and track mode s
     await installPlayer(page);
     await page.goto('/');
     await addAlbum(page, 12);
-    await page.getByRole('button', { name: '음악 가져오기', exact: true }).click();
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeEnabled();
     await page.getByLabel('음악 링크', { exact: true }).fill('https://music.youtube.com/playlist?list=PL_album_20\ninvalid');
     await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
     await expect(page.locator('#import-status')).toContainText('앨범 또는 플레이리스트');
@@ -96,7 +104,7 @@ test('album imports are atomic, multiple links group separately and track mode s
     await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
     await expect(page.locator('.editor-grid > button')).toHaveCount(3);
     await expect(page.locator('.workspace-count')).toContainText('총 44곡');
-    await page.getByRole('button', { name: '음악 가져오기', exact: true }).click();
+    await expect(page.getByLabel('음악 링크', { exact: true })).toBeEnabled();
     await page.getByRole('button', { name: '곡', exact: true }).click();
     await page.getByLabel('음악 링크', { exact: true }).fill('dQw4w9WgXcQ');
     await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
