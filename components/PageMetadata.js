@@ -3,10 +3,10 @@ import { useRouter } from 'next/router';
 import { useI18n } from '../lib/i18n';
 
 const SITE = 'https://topstertube.vercel.app';
-export default function PageMetadata({ payload }) {
+export default function PageMetadata({ payload, shareCode }) {
     const { locale, t } = useI18n();
     const router = useRouter();
-    const image = `${SITE}/api/share-card?lang=${locale}&v=2${payload ? `&d=${encodeURIComponent(payload)}` : ''}`;
+    const image = `${SITE}/api/share-card?lang=${locale}&v=3${shareCode ? `&code=${shareCode}` : payload ? `&d=${encodeURIComponent(payload)}` : ''}`;
     const title = t('TopsterTube — 플레이리스트를 탑스터로.');
     const description = t('좋아하는 음악을 모으고, 순서를 정하고, 하나의 탑스터로 공유하세요.');
     const canonical = `${SITE}/${locale}${router.asPath === '/' ? '' : router.asPath}`;

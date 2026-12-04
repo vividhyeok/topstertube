@@ -447,6 +447,7 @@ test('playlist replacement avoids accumulation and clear all can be undone', asy
     for (let i = 0; i < 2; i++) {
         await fillMusic(page, 'https://music.youtube.com/playlist?list=PL1234567890');
         await page.getByRole('button', { name: '+ 음악 추가', exact: true }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.locator('.edit-tracks li')).toHaveCount(20);
         await openImport(page);
         await expect(page.getByLabel('기존 목록에 추가', { exact: true })).not.toBeChecked();

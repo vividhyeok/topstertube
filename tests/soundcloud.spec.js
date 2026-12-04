@@ -96,10 +96,15 @@ test('SoundCloud URL boundaries and mixed payloads round-trip safely', async ({ 
     expect(soundcloud.soundCloudUrl('https://soundcloud.com/forss/sets/soulhack?si=tracking')).toBe('https://soundcloud.com/forss/sets/soulhack');
     for (const url of ['https://soundcloud.com.evil.example/forss/flickermood', 'https://soundcloud.com/forss/flickermood/s-secret', 'https://soundcloud.com/forss/flickermood?secret_token=s-secret', 'https://example.com/not-soundcloud']) expect(soundcloud.soundCloudUrl(url)).toBeNull();
     const mosaicURI = 'data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(__dirname, '../lib/mosaic.js'), 'utf8'));
-    const source = fs.readFileSync(path.join(__dirname, '../lib/topsterPayload.js'), 'utf8').replace("from './mosaic'", 'from ' + JSON.stringify(mosaicURI));
+    const collectionURI = 'data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(__dirname, '../lib/collection.js'), 'utf8'));
+    const source = fs.readFileSync(path.join(__dirname, '../lib/topsterPayload.js'), 'utf8').replace("from './mosaic'", 'from ' + JSON.stringify(mosaicURI)).replace("from './collection'", 'from ' + JSON.stringify(collectionURI));
     const codec = await import('data:text/javascript,' + encodeURIComponent(source));
     const value = 'v1:m:sc!290~1q.dQw4w9WgXcQ.sc!291';
     expect(codec.encodeTopsterData(codec.decodeTopsterData(value))).toBe(value);
+    const grouped = { theme: 'mosaic', links: [{ id: 'dQw4w9WgXcQ', t: 0, album: { title: '앨범 · Album', playlist: 'PL_album_12', tracks: [{ id: 'dQw4w9WgXcQ', t: 0 }, { id: 'jfKfPfyJRdk', t: 62 }] } }, { id: 'sc!290', t: 0 }] };
+    const encoded = codec.encodeTopsterData(grouped);
+    expect(codec.encodeTopsterData(codec.decodeTopsterData(encoded))).toBe(encoded);
+    expect(codec.decodeTopsterData(encoded).links[0].album).toEqual(grouped.links[0].album);
     const invalid = await request.get('/api/soundcloud?url=' + encodeURIComponent('https://example.com/not-soundcloud'));
     expect(invalid.status()).toBe(400);
     expect((await request.post('/api/soundcloud')).status()).toBe(405);

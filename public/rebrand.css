@@ -351,3 +351,14 @@ textarea::placeholder { color: #9c9c9c; }
 
 .info-section > p.info-cache-note { margin-top: 22px; font-size: 14px; color: #aaa; }
 @media(display-mode:standalone) { body { padding-top: env(safe-area-inset-top); } }
+
+.import-mode { display: inline-flex; gap: 4px; padding: 3px; margin: 0 0 12px; background: #111; border: 1px solid #3b3b3b; border-radius: 4px; }
+.import-mode button { min-height: 44px; min-width: 84px; padding: 8px 18px; font-size: 15px; box-shadow: none; border: 0; background: transparent; color: #aaa; }
+.import-mode button[aria-pressed="true"] { background: #ddd; color: #151515; }
+.album-track-count { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 400; color: #aaa; white-space: nowrap; }
+.album-list-heading { margin: 18px 0 6px; font-size: 16px; font-weight: 550; color: #eee; }
+@media(max-width:850px) {
+    .player-header .collection-count .album-track-count { display: block; margin: 2px 0 0; font-size: 12px; }
+    .workspace-count { flex-wrap: wrap; }
+    .sheet-field > input { font-size: 16px; min-height: 48px; }
+}

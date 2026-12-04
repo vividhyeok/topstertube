@@ -1,6 +1,6 @@
 import { normalizePayload, saveShortLink } from '../../lib/shortLinks';
 
-export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '104kb' } } };
 
 // A bounded, per-instance burst guard. Platform WAF should enforce global quotas.
 const bursts = new Map();
@@ -26,6 +26,7 @@ export default async function handler(req, res) {
         } catch { return res.status(403).json({ error: '잘못된 요청입니다.' }); }
     }
     let payload;
+    if (typeof req.body?.payload === 'string' && !req.body.payload.startsWith('v3:') && req.body.payload.length > 4000) return res.status(413).json({ error: '요청이 너무 큽니다.' });
     try { payload = normalizePayload(req.body?.payload); }
     catch (error) { return res.status(400).json({ error: error.message }); }
     if (!allowRequest(req)) {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import Icon from './Icon';
 
-export default function SortableTracks({ tracks, metadata, disabled, onMove, onEdit }) {
+export default function SortableTracks({ tracks, metadata, metadataFor, disabled, onMove, onEdit }) {
     const { t } = useI18n();
     const list = useRef(null);
     const gesture = useRef(null);
@@ -64,20 +64,20 @@ export default function SortableTracks({ tracks, metadata, disabled, onMove, onE
         <span className="sr-only" id="reorder-help">{t('위·아래 방향키로도 곡을 이동할 수 있습니다.')}</span>
         <ol ref={list} className="edit-tracks sequence-tracks" aria-label={t('재생 순서 편집')}>
             {tracks.map((track, index) => track && <li key={`${index}-${track.id}`} data-track-index={index} className={`${drag?.from === index ? 'is-dragging' : ''} ${drag?.to === index && drag?.from !== index ? 'drop-target' : ''}`}>
-                <button className="reorder-handle icon-button" aria-label={t('{{0}}번 곡 순서 변경', index + 1)} aria-describedby="reorder-help" disabled={disabled} onPointerDown={event => start(event, index)} onPointerMove={update} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; setDrag(null); }} onKeyDown={event => {
+                <button className="reorder-handle icon-button" aria-label={t(track.album ? '{{0}}번 앨범 순서 변경' : '{{0}}번 곡 순서 변경', index + 1)} aria-describedby="reorder-help" disabled={disabled} onPointerDown={event => start(event, index)} onPointerMove={update} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; setDrag(null); }} onKeyDown={event => {
                     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
                     event.preventDefault();
                     const target = index + (event.key === 'ArrowUp' ? -1 : 1);
                     if (target >= 0 && target < tracks.length) { onMove(index, target); requestAnimationFrame(() => list.current?.querySelector(`[data-track-index="${target}"] .reorder-handle`)?.focus({ preventScroll: true })); }
                 }}><Icon name="grip" /></button>
                 <span className="sequence-number">{String(index + 1).padStart(2, '0')}</span>
-                <button className="sequence-track" onClick={() => onEdit(index)} disabled={disabled} aria-label={t('{{0}}번 곡 편집', index + 1)}>
+                <button className="sequence-track" onClick={() => onEdit(index)} disabled={disabled} aria-label={t(track.album ? '{{0}}번 앨범 편집' : '{{0}}번 곡 편집', index + 1)}>
                     <Cover id={track.id} src={metadata[track.id]?.artwork} alt="" />
-                    <span><strong>{metadata[track.id]?.title || track.id}</strong>{metadata[track.id]?.author && <small>{metadata[track.id].author}</small>}</span>
+                    <span><strong>{(metadataFor?.(track, index) || metadata[track.id])?.title || track.id}</strong>{metadata[track.id]?.author && <small>{metadata[track.id].author}</small>}{track.album && <small>{t('{{0}}곡', track.album.tracks.length)}</small>}</span>
                 </button>
-                <button className="icon-button sequence-edit" onClick={() => onEdit(index)} aria-label={t('{{0}}번 곡 설정', index + 1)} title={t('편집')}><Icon name="edit" size={17} /></button>
+                <button className="icon-button sequence-edit" onClick={() => onEdit(index)} aria-label={t(track.album ? '{{0}}번 앨범 설정' : '{{0}}번 곡 설정', index + 1)} title={t('편집')}><Icon name="edit" size={17} /></button>
             </li>)}
         </ol>
-        {moving && <div className="sequence-ghost" style={{ top: drag.y }} aria-hidden="true"><Icon name="grip" /><Cover id={moving.id} src={metadata[moving.id]?.artwork} alt="" /><strong>{metadata[moving.id]?.title || moving.id}</strong></div>}
+        {moving && <div className="sequence-ghost" style={{ top: drag.y }} aria-hidden="true"><Icon name="grip" /><Cover id={moving.id} src={metadata[moving.id]?.artwork} alt="" /><strong>{(metadataFor?.(moving, drag.from) || metadata[moving.id])?.title || moving.id}</strong></div>}
     </div>;
 }

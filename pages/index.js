@@ -1,4 +1,7 @@
 import Cover from '../components/Cover';
+import { useRouter } from 'next/router';
+import { flattenCollection, coverMetadata } from '../lib/collection';
+import { previewCollection } from '../lib/preview';
 import PageMetadata from '../components/PageMetadata';
 import Brand from '../components/Brand';
 import NewTopsterLink from '../components/NewTopsterLink';
@@ -23,14 +26,22 @@ function hasTopsterParams(searchParams) {
 }
 
 function useUrlSearchParams(initialPayload) {
+    const router = useRouter();
     const [searchParams, setSearchParams] = useState(initialPayload ? new URLSearchParams({ d: initialPayload }) : null);
 
     useEffect(() => {
-        const syncSearchParams = () => setSearchParams(initialPayload ? new URLSearchParams({ d: initialPayload }) : new URLSearchParams(window.location.search));
+        const syncSearchParams = () => {
+            const params = new URLSearchParams(window.location.search);
+            if (initialPayload) params.set('d', initialPayload);
+            else if (params.has('preview')) {
+                try { const snapshot = sessionStorage.getItem('topstertube:preview'); if (snapshot) params.set('d', snapshot); } catch { /* Storage is optional. */ }
+            }
+            setSearchParams(params);
+        };
         syncSearchParams();
         window.addEventListener('popstate', syncSearchParams);
         return () => window.removeEventListener('popstate', syncSearchParams);
-    }, [initialPayload]);
+    }, [initialPayload, router.asPath]);
 
     return searchParams;
 }
@@ -54,15 +65,20 @@ async function mapLimit(items, limit, worker) {
 
 function PlayerContent({ initialPayload }) {
     const { t, localPath } = useI18n();
+    const router = useRouter();
     const searchParams = useUrlSearchParams(initialPayload);
     const hasSharedTopster = searchParams ? hasTopsterParams(searchParams) : null;
     const editorData = useMemo(() => hasSharedTopster ? decodeTopsterSearchParams(searchParams) : null, [hasSharedTopster, searchParams]);
-    const [links, setLinks] = useState([]);
+    const [covers, setCovers] = useState([]);
+    const hasAlbums = covers.some(cover => cover?.album);
+    const links = useMemo(() => hasAlbums ? flattenCollection(covers) : covers, [covers, hasAlbums]);
     const [gridConfig, setGridConfig] = useState({ w: 3, h: 3, theme: 'grid' });
-    const mosaic = useMemo(() => gridConfig.theme === 'mosaic' ? createMosaic(links.length, gridConfig.composition) : null, [gridConfig.theme, gridConfig.composition, links.length]);
+    const mosaic = useMemo(() => gridConfig.theme === 'mosaic' ? createMosaic(covers.length, gridConfig.composition) : null, [gridConfig.theme, gridConfig.composition, covers.length]);
     const [activeIdx, setActiveIdx] = useState(null);
     const [gridHeight, setGridHeight] = useState('auto');
     const [metadata, setMetadata] = useState({});
+    const metadataRef = useRef(metadata);
+    metadataRef.current = metadata;
     const [playbackStatus, setPlaybackStatus] = useState(null);
     const [playing, setPlaying] = useState(false);
     const [progress, setProgress] = useState({ time: 0, duration: 0 });
@@ -79,7 +95,7 @@ function PlayerContent({ initialPayload }) {
     const dockRef = useRef(null);
     const stageRef = useRef(null);
     const failedTracks = useRef(new Set());
-    const payload = encodeTopsterData({ ...gridConfig, links });
+    const payload = encodeTopsterData({ ...gridConfig, links: covers });
 
     const gridRef = useRef(null);
     const cellRefs = useRef([]);
@@ -289,16 +305,17 @@ function PlayerContent({ initialPayload }) {
         if (!searchParams) return;
 
         if (!hasSharedTopster) {
-            setLinks([]);
+            setCovers([]);
             setMetadata({});
             setActiveIdx(null);
             return;
         }
 
         const { links: loadedLinks, w, h, theme, composition } = decodeTopsterSearchParams(searchParams);
+        setActiveIdx(null); setResume(null); setMetadata({}); failedTracks.current.clear();
         setView('topster');
         cellRefs.current = new Array(loadedLinks.length).fill(null);
-        setLinks(loadedLinks);
+        setCovers(loadedLinks);
         setGridConfig({ w, h, theme, composition });
     }, [searchParams, hasSharedTopster]);
 
@@ -308,9 +325,9 @@ function PlayerContent({ initialPayload }) {
             return;
         }
 
-        const videoIds = Array.from(new Set(links.filter(Boolean).map((link) => link.id)));
+        const candidates = hasAlbums && view !== 'list' ? [...covers.filter(Boolean), links[activeIdx], links[(activeIdx ?? -1) + 1]].filter(Boolean) : links.filter(Boolean);
+        const videoIds = Array.from(new Set(candidates.map(link => link.id))).filter(id => !metadataRef.current[id]);
         if (videoIds.length === 0) {
-            setMetadata({});
             return;
         }
 
@@ -319,16 +336,17 @@ function PlayerContent({ initialPayload }) {
 
         mapLimit(videoIds, 6, async (videoId) => {
             const data = await fetchMusicMetadata(videoId, controller.signal);
+            if (!cancelled) setMetadata(current => ({ ...current, [videoId]: data }));
             return [videoId, data];
         }).then((entries) => {
-            if (!cancelled) setMetadata(Object.fromEntries(entries));
+            if (!cancelled) setMetadata(current => ({ ...current, ...Object.fromEntries(entries) }));
         });
 
         return () => {
             cancelled = true;
             controller.abort();
         };
-    }, [links, hasSharedTopster]);
+    }, [links, covers, hasAlbums, activeIdx, view, hasSharedTopster]);
 
     useEffect(() => {
         clearBufferTimer();
@@ -469,7 +487,7 @@ function PlayerContent({ initialPayload }) {
 
     return (
         <>
-            <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{links.filter(Boolean).length}{t("곡")}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
+            <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{covers.filter(Boolean).length}{t(hasAlbums ? "표지" : "곡")}{hasAlbums && <small className="album-track-count">{t('총 {{0}}곡', links.length)}</small>}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} onClick={event => { if (payload.length > 5000) { event.preventDefault(); previewCollection(payload, localPath, router, true); } }} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
             {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
             <section className="collection-heading"><h1 className="sr-only">TopsterTube</h1><NewTopsterLink /><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
             <main className={`main-container view-${view}`}>
@@ -484,16 +502,16 @@ function PlayerContent({ initialPayload }) {
                             : { position: 'relative' }
                     }
                 >
-                    {links.map((link, i) => (
+                    {covers.map((link, i) => (
                         <GridItem
                             key={i}
                             link={link}
-                            metadata={link ? metadata[link.id] : null}
+                            metadata={link ? coverMetadata(link, metadata, t('앨범 {{0}}', i + 1)) : null}
                             index={i}
                             theme={gridConfig.theme}
                             placement={mosaic?.tiles[i]}
-                            isActive={activeIdx === i}
-                            onToggle={() => togglePlay(i)}
+                            isActive={hasAlbums ? links[activeIdx]?.coverIndex === i : activeIdx === i}
+                            onToggle={() => togglePlay(hasAlbums ? links.findIndex(track => track.coverIndex === i) : i)}
                             cellRef={(el) => { cellRefs.current[i] = el; }}
                         />
                     ))}
@@ -503,13 +521,14 @@ function PlayerContent({ initialPayload }) {
                 <div ref={overlayRef} className="player-overlay" style={{ position: 'fixed', display: 'none', zIndex: 25, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
                 {view === 'player' && activeIdx === null && <div className="player-empty"><p>{t("이 탑스터를 순서대로 들어보세요.")}</p><button className="primary" disabled={!links.some(Boolean)} onClick={() => setActiveIdx(links.findIndex(Boolean))}>{t("첫 곡 듣기")}</button></div>}
                 <div className="list-container" style={{ maxHeight: gridHeight }}>
-                    <div className="section-heading"><h2>{t("트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
+                    <div className="section-heading"><h2>{t(hasAlbums ? "앨범 수록곡" : "트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
                     <ol id="track-list">
                         {links.map((link, i) => (
                             <ListItem
                                 key={i}
                                 link={link}
                                 metadata={link ? metadata[link.id] : null}
+                                albumHeading={hasAlbums && (i === 0 || links[i - 1]?.coverIndex !== link.coverIndex) ? coverMetadata(covers[link.coverIndex], metadata, t('앨범 {{0}}', link.coverIndex + 1)).title : null}
                                 onToggle={() => togglePlay(i)}
                                 isActive={activeIdx === i}
                             />
@@ -567,7 +586,7 @@ function GridItem({ link, metadata, index, theme, placement, onToggle, cellRef, 
     );
 }
 
-function ListItem({ link, metadata, onToggle, isActive }) {
+function ListItem({ link, metadata, onToggle, isActive, albumHeading }) {
     const { t } = useI18n();
     if (!link) return <li><span className="empty-li">-</span></li>;
 
@@ -576,6 +595,7 @@ function ListItem({ link, metadata, onToggle, isActive }) {
 
     return (
         <li style={isActive ? { backgroundColor: '#111' } : {}}>
+            {albumHeading && <h3 className="album-list-heading">{albumHeading}</h3>}
             <a
                 href="#"
                 onClick={(e) => {
@@ -593,7 +613,7 @@ function BootState() {
     return <main className="boot-state" aria-hidden="true" />;
 }
 
-export default function Home({ initialPayload, sharePayload }) {
+export default function Home({ initialPayload, sharePayload, shareCode }) {
     const { t } = useI18n();
     return (
         <>
@@ -603,7 +623,7 @@ export default function Home({ initialPayload, sharePayload }) {
                 <meta name="description" content={t("유튜브 음악으로 만드는 나만의 재생 가능한 탑스터")} />
 
             </Head>
-            <PageMetadata payload={initialPayload || sharePayload} />
+            <PageMetadata payload={initialPayload || sharePayload} shareCode={shareCode} />
             <PlayerContent initialPayload={initialPayload} />
         </>
     );

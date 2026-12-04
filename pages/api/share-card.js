@@ -4,6 +4,10 @@ import sharp from 'sharp';
 import { renderTopsterImage } from './topster.png';
 import { decodeTopsterQueryObject, encodeTopsterData } from '../../lib/topsterPayload';
 import featuredAlbums from '../../lib/featuredAlbums.json';
+import { normalizePayload, readShortLink, validCode } from '../../lib/shortLinks';
+import { MAX_PAYLOAD_LENGTH } from '../../lib/collection';
+
+export const config = { api: { bodyParser: { sizeLimit: '104kb' } } };
 
 const demo = ['sBzrzS1Ag_g', 'fJ9rUzIMcZQ', '4NRXx6U8ABQ', 'hTWKbfoikeg', 'kJQP7kiw5Fk', '09R8_2nJtjg', 'bo_efYhYU2A', 'rYEDA3JcQqw', 'dQw4w9WgXcQ'];
 const markPath = path.join(process.cwd(), 'public/brand/wordmark-v3.png');
@@ -29,9 +33,16 @@ async function renderFeatured() {
 }
 
 export default async function handler(req, res) {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
+    if (!['GET', 'HEAD', 'POST'].includes(req.method)) return res.status(405).end();
     try {
-        if (String(req.query.d || '').length > 3000) return res.status(400).send('Invalid topster data');
+        if (req.method === 'POST') req.query.d = req.body?.payload;
+        if (req.query.code) {
+            if (!validCode(req.query.code)) return res.status(400).send('Invalid share code');
+            req.query.d = await readShortLink(req.query.code);
+            if (!req.query.d) return res.status(404).send('Topster not found');
+        }
+        if (String(req.query.d || '').length > MAX_PAYLOAD_LENGTH) return res.status(400).send('Invalid topster data');
+        if (String(req.query.d || '').startsWith('v3:')) normalizePayload(req.query.d);
         const format = req.query.format === 'story' ? 'story' : req.query.format === 'square' ? 'square' : 'wide';
         const width = format === 'wide' ? 1200 : 1080;
         const height = format === 'story' ? 1920 : format === 'square' ? 1080 : 630;
@@ -47,7 +58,7 @@ export default async function handler(req, res) {
         const mark = await sharp(await fs.readFile(markPath)).resize({ width: 250 }).png().toBuffer();
         const top = format === 'story' ? 150 : 58;
         const labels = await Promise.all([
-            renderLabel(`${String(count).padStart(2, '0')} TRACKS`, { x: format === 'wide' ? 64 : width - 64, y: format === 'wide' ? 423 : top + 29, color: orange, spacing: 2, align: format === 'wide' ? 'start' : 'end' }),
+            renderLabel(`${String(count).padStart(2, '0')} ${data.links.some(link => link?.album) ? 'COVERS' : 'TRACKS'}`, { x: format === 'wide' ? 64 : width - 64, y: format === 'wide' ? 423 : top + 29, color: orange, spacing: 2, align: format === 'wide' ? 'start' : 'end' }),
             ...(format === 'square' ? [] : [
                 renderLabel('your music.', { x: 64, y: format === 'wide' ? 258 : 342, size: format === 'wide' ? 76 : 84, spacing: -4 }),
                 renderLabel('your order.', { x: 64, y: format === 'wide' ? 340 : 432, size: format === 'wide' ? 76 : 84, spacing: -4 }),

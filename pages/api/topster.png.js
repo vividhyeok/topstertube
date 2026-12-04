@@ -2,6 +2,9 @@ import sharp from "sharp";
 import { createMosaic } from "../../lib/mosaic";
 import { decodeTopsterData, decodeTopsterQueryObject } from "../../lib/topsterPayload";
 import { isSoundCloudId, fetchSoundCloudMetadata, safeSoundCloudArtwork } from '../../lib/soundcloud';
+import { normalizePayload, readShortLink, validCode } from '../../lib/shortLinks';
+
+export const config = { api: { bodyParser: { sizeLimit: '104kb' } } };
 
 
 const MAX_PIXELS = 12_000_000;
@@ -16,7 +19,15 @@ class RequestError extends Error {
 }
 
 export default async function handler(req, res) {
+    if (!['GET', 'HEAD', 'POST'].includes(req.method)) return res.status(405).end();
     try {
+        if (req.method === 'POST') req.query.d = req.body?.payload;
+        if (req.query.code) {
+            if (!validCode(req.query.code)) return res.status(400).send('Invalid share code');
+            req.query.d = await readShortLink(req.query.code);
+            if (!req.query.d) return res.status(404).send('Topster not found');
+        }
+        if (String(req.query.d || '').startsWith('v3:')) normalizePayload(req.query.d);
         const out = await renderTopsterImage(req.query);
         res.setHeader("Content-Type", "image/png");
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
