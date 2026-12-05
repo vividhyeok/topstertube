@@ -134,6 +134,38 @@ test('album List expands on demand, supports keyboard and plays the selected alb
     await expect(page.locator('#track-list li a')).toHaveCount(0);
 });
 
+test('expanded album titles load in wide Topster without visiting List and survive width changes', async ({ page }) => {
+    await installPlayer(page);
+    await page.route('**/api/shorten', route => route.fulfill({ status: 503, json: { error: 'Test storage unavailable' } }));
+    const requested = [];
+    await page.route('https://noembed.com/**', route => {
+        const id = new URL(new URL(route.request().url()).searchParams.get('url')).searchParams.get('v');
+        requested.push(id);
+        return route.fulfill({ json: { title: 'Track ' + id, author_name: 'Album artist' } });
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('/ko?d=' + albumPayload([first, second], ['첫 앨범', '두 번째 앨범']));
+    await expect(page.getByRole('button', { name: 'Topster', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.list-container')).toBeVisible();
+    expect(requested).not.toContain(first[1]);
+    expect(requested).not.toContain(second[1]);
+    await page.locator('.album-summary').first().click();
+    await expect(page.locator('#album-tracks-0 li').last()).toContainText('Track ' + first.at(-1));
+    expect(requested).not.toContain(second[1]);
+    await page.locator('.album-summary').nth(1).click();
+    await expect(page.locator('#album-tracks-1 li').last()).toContainText('Track ' + second.at(-1));
+    await expect(page.locator('.list-container')).not.toContainText('제목 불러오는 중');
+    expect(await page.evaluate(() => window.playedIds)).toEqual([]);
+    for (const width of [390, 1000]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.getByRole('button', { name: 'List', exact: true }).click();
+        await expect(page.locator('#album-tracks-0 li').last()).toContainText('Track ' + first.at(-1));
+        await page.getByRole('button', { name: 'Topster', exact: true }).click();
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect(page.locator('#album-tracks-1 li').last()).toContainText('Track ' + second.at(-1));
+});
+
 test('album imports are atomic, multiple links group separately and track mode still replaces', async ({ page }) => {
     await installPlayer(page);
     await page.goto('/');

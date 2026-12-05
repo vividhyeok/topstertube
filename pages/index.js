@@ -357,8 +357,9 @@ function PlayerContent({ initialPayload, shareCode }) {
             return;
         }
 
+        // Expanded albums are visible in both the wide Topster sidebar and List.
         const candidates = hasAlbums ? [...covers.filter(Boolean), links[activeIdx], links[(activeIdx ?? -1) + 1],
-            ...(view === 'list' ? links.filter(link => expandedAlbums.includes(link.coverIndex)) : [])].filter(Boolean) : links.filter(Boolean);
+            ...links.filter(link => expandedAlbums.includes(link.coverIndex))].filter(Boolean) : links.filter(Boolean);
         const videoIds = Array.from(new Set(candidates.map(link => link.id))).filter(id => !metadataRef.current[id]);
         if (videoIds.length === 0) {
             return;
@@ -379,7 +380,7 @@ function PlayerContent({ initialPayload, shareCode }) {
             cancelled = true;
             controller.abort();
         };
-    }, [links, covers, hasAlbums, activeIdx, view, expandedAlbums, hasSharedTopster]);
+    }, [links, covers, hasAlbums, activeIdx, expandedAlbums, hasSharedTopster]);
 
     useEffect(() => {
         clearBufferTimer();
