@@ -28,7 +28,7 @@ export default function Help() {
             <div><dt>{t('되돌리기')}</dt><dd>{t('실행 취소·다시 실행으로 실수를 복구하세요. 자동 배치로 되돌리기는 직접 만든 배치를 풀고, 기록된 편집 전 순서가 있으면 그 순서도 복원합니다.')}</dd></div>
         </dl></section>
         <section className="info-section"><h2>{t('목록을 바꿀 때')}</h2><p>{t('음악 가져오기에 새 링크를 넣으면 기본적으로 현재 목록을 교체합니다. 합치고 싶을 때만 기존 목록에 추가를 선택하세요. 한 번에 지우려면 편집 상단의 전체 비우기를 누르세요. 실수로 비웠다면 바로 실행 취소할 수 있습니다.')}</p></section>
-        <section className="info-section"><h2>{t('저장과 공유')}</h2><p>{t('작업은 이 브라우저에 자동 저장됩니다. 다른 기기로 옮기거나 오래 보관하려면 공유 링크를 복사하세요. 공유창을 열면 단축 링크가 자동 생성되고, 연결이 안 되면 원본 링크를 대신 제공합니다.')}</p><p>{t('공유 링크는 그때의 곡과 배치를 담은 사본입니다. 나중에 편집해도 이전 링크는 바뀌지 않으니 수정한 탑스터는 다시 공유하세요.')}</p><a className="info-inline-link" href={localPath('/privacy')}>{t('저장되는 정보와 삭제 방법')} ↗</a></section>
+        <section className="info-section"><h2>{t('저장과 공유')}</h2><p>{t('작업은 이 브라우저에 자동 저장됩니다. 완성본을 감상하면 단축 주소가 기본으로 표시되며, 기존 긴 링크도 자동으로 단축합니다. 저장소 연결에 실패해도 현재 탑스터는 유지되며 다시 시도할 수 있습니다.')}</p><p>{t('공유 링크는 그때의 곡과 배치를 담은 사본입니다. 나중에 편집해도 이전 링크는 바뀌지 않으니 수정한 탑스터는 다시 공유하세요.')}</p><a className="info-inline-link" href={localPath('/privacy')}>{t('저장되는 정보와 삭제 방법')} ↗</a></section>
         <section className="info-section" id="faq"><h2>{t('궁금한 점')}</h2><div className="info-faq">{questions.map(([question, answer]) => <details key={question}><summary>{t(question)}</summary><p>{t(answer, MAX_TRACKS)}</p></details>)}</div></section>
         <section className="info-section info-small-note"><h2>{t('확장 프로그램 개발 상태')}</h2><p>{t('확장 프로그램 개발은 잠정 중단되었습니다. YouTube Music에서 플레이리스트를 만들어 링크로 가져오는 방식을 권장합니다.')}</p><a className="info-inline-link" href="https://music.youtube.com/" target="_blank" rel="noopener noreferrer">{t('YouTube Music에서 플레이리스트 만들기')} ↗</a></section>
     </InfoLayout>;

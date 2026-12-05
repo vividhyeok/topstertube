@@ -376,10 +376,15 @@ details[open] > .album-summary .album-chevron { transform: rotate(225deg); margi
 .export-options legend { padding: 0; margin-bottom: 10px; font-size: 15px; }
 .export-style { display: flex; gap: 8px; }
 .export-style button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px; font-size: 15px; white-space: nowrap; }
-.share-panel .export-format { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; margin-bottom: 16px; }
-.export-format select { width: 68%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #555; background: #222; color: #eee; font: inherit; }
 .share-panel .secondary-actions button:not(.icon-button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; font-size: 14px; }
-@media(max-width:850px) { .export-format select { font-size: 16px; } }
+.short-address-error { margin: 0 auto 16px; max-width: 1152px; padding: 0 12px; color: #aaa; font-size: 14px; }
+.short-address-error button { margin-left: 8px; }
+.collection-shell { container: collection / inline-size; }
+@container collection (min-width: 1100px) {
+    .main-container.view-topster { display: grid; grid-template-columns: minmax(0, 720px) minmax(280px, 340px); align-items: start; gap: 28px; max-width: 1200px; }
+    .view-topster .grid-container { min-width: 0; width: 100%; }
+    .view-topster .list-container { display: block; margin: 0; max-height: min(720px, calc(100svh - 180px)) !important; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
+}
 .export-note { font-size: 14px; color: #aaa; margin: -6px 0 16px; }
 @media(max-width:850px) {
     .player-header .collection-count .album-track-count { display: block; margin: 2px 0 0; font-size: 12px; }

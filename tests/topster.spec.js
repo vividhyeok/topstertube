@@ -1,5 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const payload = 'v1:g2x1:dQw4w9WgXcQ~1q.jfKfPfyJRdk';
+// Navigation fixtures must not be intercepted by the installed offline worker.
+// PWA behavior is exercised separately in pwa.spec.js.
+test.use({ serviceWorkers: 'block' });
 
 async function openTrackSettings(page) {
     const details = page.locator('.track-details');
@@ -15,6 +18,7 @@ async function fillMusic(page, value) {
 }
 
 test.beforeEach(async ({ page }) => {
+    await page.route('**/api/shorten', route => route.fulfill({ status: 503, json: { error: '저장소 연결 오류' } }));
     await page.route('https://noembed.com/**', route => {
         const id = new URL(new URL(route.request().url()).searchParams.get('url')).searchParams.get('v');
         return route.fulfill({ json: { title: id, author_name: 'Test artist' } });
@@ -156,7 +160,7 @@ test('playlist import runs once and respects chosen capacity', async ({ page }) 
     expect(await page.evaluate(() => window.createdPlayers)).toBe(1);
 });
 
-test('collection views keep one player and reset shared landing to Topster', async ({ page }) => {
+test('collection views keep one player and reset shared landing to Topster', async ({ page }, testInfo) => {
     await page.addInitScript(() => {
         window.createdPlayers = 0;
         window.YT = { Player: function(host, options) {
@@ -170,7 +174,8 @@ test('collection views keep one player and reset shared landing to Topster', asy
     await page.goto('/?d=' + encodeURIComponent(payload));
     await expect(page.getByRole('button', { name: 'Topster', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.grid-container')).toBeVisible();
-    await expect(page.locator('#track-list')).toBeHidden();
+    if (testInfo.project.name === 'desktop') await expect(page.locator('#track-list')).toBeVisible();
+    else await expect(page.locator('#track-list')).toBeHidden();
     await page.getByRole('button', { name: '재생', exact: true }).click();
     await expect(page.locator('.player-host iframe')).toHaveCount(1);
     for (const mode of ['List', 'Player', 'Topster']) {
@@ -295,6 +300,7 @@ for (const width of [320, 360, 390, 430]) {
         expect(dialog.x).toBeGreaterThanOrEqual(0); expect(dialog.width).toBeLessThanOrEqual(width);
         await page.getByRole('button', { name: '닫기', exact: true }).click();
         await page.getByRole('link', { name: '내 탑스터 재생하기' }).click();
+        await expect(page.getByRole('button', { name: 'Topster', exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         for (const label of ['이전 곡', '재생', '다음 곡']) {
             const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
@@ -330,6 +336,8 @@ test('square packing preserves every track for all counts 1–100', async () => 
 
 test('English routes cover creation, touch editing, sharing and help', async ({ page }) => {
     await page.route('**/api/shorten', route => route.fulfill({ json: { path: '/s/abcdefghijklmnop' } }));
+    const sample = 'v1:m:' + ['sBzrzS1Ag_g', 'fJ9rUzIMcZQ', '4NRXx6U8ABQ', 'hTWKbfoikeg', 'kJQP7kiw5Fk', '09R8_2nJtjg', 'bo_efYhYU2A', 'rYEDA3JcQqw', 'dQw4w9WgXcQ'].join('.');
+    await page.route('**/ko/s/abcdefghijklmnop', route => route.fulfill({ status: 302, headers: { location: '/ko?d=' + sample } }));
     await page.goto('/en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.getByRole('button', { name: 'Try a sample', exact: true }).click();
@@ -341,7 +349,7 @@ test('English routes cover creation, touch editing, sharing and help', async ({ 
     await expect(page.getByLabel('Short link', { exact: true })).toHaveValue(/\/en\/s\/abcdefghijklmnop$/);
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('link', { name: 'Open my topster', exact: true }).click();
-    await expect(page).toHaveURL(/\/en\?d=/);
+    await expect(page).toHaveURL(/\/en\/s\/abcdefghijklmnop$/);
     await expect(page.getByRole('button', { name: 'Topster', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('link', { name: '한국어로 전환', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
@@ -366,7 +374,7 @@ test('English limit errors and 320px controls remain readable', async ({ page })
 });
 
 test('new mosaic payloads are accepted and legacy rectangular PNGs still export', async ({ request }) => {
-    const response = await request.post('/api/shorten', { data: { payload: 'v1:m:dQw4w9WgXcQ.jfKfPfyJRdk' } });
+    const response = await request.post('/api/shorten', { headers: { 'x-forwarded-for': '198.51.100.123' }, data: { payload: 'v1:m:dQw4w9WgXcQ.jfKfPfyJRdk' } });
     expect([200, 503]).toContain(response.status());
     const png = await request.get('/api/topster.png?d=' + encodeURIComponent('v1:g2x1:'));
     expect(png.status()).toBe(200);
@@ -402,6 +410,10 @@ test('custom cover size repacks neighbors, persists in links and can reset or un
 });
 
 test('preview supports pointer drag on desktop and actual touch drag on mobile', async ({ page }, testInfo) => {
+    await page.route('https://noembed.com/**', route => {
+        const id = new URL(new URL(route.request().url()).searchParams.get('url')).searchParams.get('v');
+        return route.fulfill({ json: { title: 'Track ' + id, author_name: 'Test artist' } });
+    });
     await page.goto('/ko');
     await page.getByRole('button', { name: '샘플로 시작하기', exact: true }).click();
     await page.getByRole('button', { name: '배치 편집', exact: true }).click();
@@ -512,8 +524,8 @@ test('guide, privacy and missing links keep locale and explain sharing clearly',
     await page.locator('.info-nav').getByRole('link', { name: 'Privacy', exact: true }).click();
     await expect(page).toHaveURL(/\/en\/privacy$/);
     await expect(page.getByRole('heading', { name: 'Where does my music list go?' })).toBeVisible();
-    await expect(page.locator('.info-rows')).toContainText('Opening the share panel');
-    await expect(page.locator('.info-rows')).toContainText('no automatic expiry');
+    await expect(page.locator('.info-rows')).toContainText('Opening a completed topster');
+    await expect(page.locator('.info-rows')).toContainText('do not expire automatically');
     await expect(page.getByRole('link', { name: 'Google Privacy Policy' })).toHaveAttribute('href', 'https://policies.google.com/privacy');
     expect((await page.locator('body').innerText()).replace('한', '')).not.toMatch(/[가-힣]/);
     const missing = await page.goto('/en/s/invalid-code');

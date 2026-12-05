@@ -2,6 +2,7 @@ import Cover from '../components/Cover';
 import { useRouter } from 'next/router';
 import { flattenCollection, coverMetadata } from '../lib/collection';
 import { previewCollection } from '../lib/preview';
+import { createShortLink, rememberShortLink } from '../lib/shortLinkClient';
 import PageMetadata from '../components/PageMetadata';
 import Brand from '../components/Brand';
 import NewTopsterLink from '../components/NewTopsterLink';
@@ -33,15 +34,21 @@ function useUrlSearchParams(initialPayload) {
         const syncSearchParams = () => {
             const params = new URLSearchParams(window.location.search);
             if (initialPayload) params.set('d', initialPayload);
-            else if (params.has('preview')) {
+            else if (/\/s\/[A-Za-z0-9_-]{16}$/.test(window.location.pathname) && typeof router.query.d === 'string') params.set('d', router.query.d);
+            else if (params.has('preview') || (/\/s\/[A-Za-z0-9_-]{16}$/.test(window.location.pathname) && router.query.preview === '1')) {
                 try { const snapshot = sessionStorage.getItem('topstertube:preview'); if (snapshot) params.set('d', snapshot); } catch { /* Storage is optional. */ }
             }
-            setSearchParams(params);
+            setSearchParams(current => {
+                // Changing only the displayed short address must not reload the
+                // collection or interrupt its current player and editing state.
+                if (current && current.has('edit') === params.has('edit') && current.has('new') === params.has('new') && hasTopsterParams(current) && hasTopsterParams(params) && encodeTopsterData(decodeTopsterSearchParams(current)) === encodeTopsterData(decodeTopsterSearchParams(params))) return current;
+                return params;
+            });
         };
         syncSearchParams();
         window.addEventListener('popstate', syncSearchParams);
         return () => window.removeEventListener('popstate', syncSearchParams);
-    }, [initialPayload, router.asPath]);
+    }, [initialPayload, router.asPath, router.query.d, router.query.preview]);
 
     return searchParams;
 }
@@ -63,7 +70,7 @@ async function mapLimit(items, limit, worker) {
     return results;
 }
 
-function PlayerContent({ initialPayload }) {
+function PlayerContent({ initialPayload, shareCode }) {
     const { t, localPath } = useI18n();
     const router = useRouter();
     const searchParams = useUrlSearchParams(initialPayload);
@@ -103,6 +110,23 @@ function PlayerContent({ initialPayload }) {
     const stageRef = useRef(null);
     const failedTracks = useRef(new Set());
     const payload = encodeTopsterData({ ...gridConfig, links: covers });
+    const [shortAddressError, setShortAddressError] = useState(false);
+    const [shortAddressAttempt, setShortAddressAttempt] = useState(0);
+    useEffect(() => {
+        if (!editorData?.links.some(Boolean)) return;
+        const snapshot = encodeTopsterData(editorData);
+        if (shareCode) { rememberShortLink(snapshot, `/s/${shareCode}`); return; }
+        if (searchParams?.has('edit')) return;
+        let cancelled = false;
+        setShortAddressError(false);
+        createShortLink(snapshot).then(path => {
+            if (cancelled || router.asPath === localPath(path)) return;
+            // Keep this collection and player mounted while making its saved
+            // public URL the address-bar default. Reload resolves the short URL.
+            return router.replace({ pathname: router.pathname, query: { d: snapshot } }, localPath(path), { shallow: true, scroll: false });
+        }).catch(() => { if (!cancelled) setShortAddressError(true); });
+        return () => { cancelled = true; };
+    }, [editorData, searchParams, shareCode, localPath, router, shortAddressAttempt]);
 
     const gridRef = useRef(null);
     const cellRefs = useRef([]);
@@ -496,10 +520,11 @@ function PlayerContent({ initialPayload }) {
 
     return (
         <>
-            <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{covers.filter(Boolean).length}{t(hasAlbums ? "표지" : "곡")}{hasAlbums && <small className="album-track-count">{t('총 {{0}}곡', links.length)}</small>}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} onClick={event => { if (payload.length > 5000) { event.preventDefault(); previewCollection(payload, localPath, router, true); } }} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
+            <header className="player-header"><Brand href={localPath("/")} /><span className="collection-count">{hasAlbums ? t('{{0}}개 앨범', covers.filter(Boolean).length) : t('{{0}}곡', covers.filter(Boolean).length)}{hasAlbums && <small className="album-track-count">({t('총 {{0}}곡', links.length)})</small>}</span><div className="button-row"><a href={localPath(`/?edit=1&d=${encodeURIComponent(payload)}`)} onClick={event => { if (payload.length > 5000) { event.preventDefault(); previewCollection(payload, localPath, router, true); } }} className="icon-button" aria-label={t("편집")} title={t("편집")}><Icon name="edit" /></a><button className="icon-button" aria-label={t("공유")} title={t("공유")} onClick={() => setShowShare(!showShare)} aria-expanded={showShare}><Icon name="share" /></button><LanguageSwitch /></div></header>
             {showShare && <Sheet title={t("탑스터 공유")} onClose={() => setShowShare(false)}><SharePanel payload={payload} /></Sheet>}
             <section className="collection-heading"><h1 className="sr-only">TopsterTube</h1><NewTopsterLink /><div className="view-switch" role="group" aria-label={t("컬렉션 보기")}>{[['topster', 'Topster'], ['player', 'Player'], ['list', 'List']].map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => setView(value)}><Icon name={value === "topster" ? "grid" : value === "player" ? "headphones" : "list"} /><span>{label}</span></button>)}</div></section>
-            <main className={`main-container view-${view}`}>
+            {shortAddressError && <p className="short-address-error" role="status">{t('단축 주소를 준비하지 못했습니다. 현재 탑스터는 유지됩니다.')} <button onClick={() => setShortAddressAttempt(value => value + 1)}>{t('다시 시도')}</button></p>}
+            <div className="collection-shell"><main className={`main-container view-${view}`}>
                 <div
                     ref={gridRef}
                     className={`grid-container ${mosaic ? 'mosaic-layout' : gridConfig.theme === 'classic' ? 'classic-layout' : ''}`}
@@ -529,7 +554,7 @@ function PlayerContent({ initialPayload }) {
                 <div ref={stageRef} className="player-stage" hidden={view !== 'player' || activeIdx === null} />
                 <div ref={overlayRef} className="player-overlay" style={{ position: 'fixed', display: 'none', zIndex: 25, background: '#000', overflow: 'hidden' }}><div ref={playerSlotRef} className="player-host" /></div>
                 {view === 'player' && activeIdx === null && <div className="player-empty"><p>{t("이 탑스터를 순서대로 들어보세요.")}</p><button className="primary" disabled={!links.some(Boolean)} onClick={() => setActiveIdx(links.findIndex(Boolean))}>{t("첫 곡 듣기")}</button></div>}
-                <div className="list-container" style={{ maxHeight: gridHeight }}>
+                <div className="list-container" tabIndex={0} aria-label={t(hasAlbums ? '앨범 목록' : '트랙 리스트')} style={{ maxHeight: gridHeight }}>
                     <div className="section-heading"><h2>{t(hasAlbums ? "앨범 목록" : "트랙 리스트")}</h2><span className="badge">{links.filter(Boolean).length} TRACKS</span></div>
                     <ol id="track-list">
                         {hasAlbums ? albumGroups.map(group => group.cover.album ? <AlbumListItem
@@ -551,7 +576,7 @@ function PlayerContent({ initialPayload }) {
                         ))}
                     </ol>
                 </div>
-            </main>
+            </main></div>
             <div className="topster-action-stack" aria-label={t("Topstertube 안내")}>
                 {playbackStatus && (
                     <div className="playback-status" role="status" aria-live="polite">
@@ -623,7 +648,7 @@ function ListItem({ link, metadata, onToggle, isActive }) {
     const { t } = useI18n();
     if (!link) return <li><span className="empty-li">-</span></li>;
 
-    const title = metadata?.title || link.id;
+    const title = metadata?.title && metadata.title !== link.id ? metadata.title : t(metadata ? '제목 정보 없음' : '제목 불러오는 중…');
     const text = metadata?.author ? `${metadata.author} - ${title}` : title;
 
     return (
@@ -656,7 +681,7 @@ export default function Home({ initialPayload, sharePayload, shareCode }) {
 
             </Head>
             <PageMetadata payload={initialPayload || sharePayload} shareCode={shareCode} />
-            <PlayerContent initialPayload={initialPayload} />
+            <PlayerContent initialPayload={initialPayload} shareCode={shareCode} />
         </>
     );
 }

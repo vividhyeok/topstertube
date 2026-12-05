@@ -408,11 +408,15 @@
   "이미지를 눌러 전곡 듣기": "Click the image to play every track",
   "눌러서 들을 수 있는 이미지를 복사했습니다. 블로그 편집기에 붙여넣으세요.": "Copied a linked image. Paste it into your blog editor.",
   "이미지 형식": "Image format",
-  "모바일용 · 여러 장": "Mobile · multiple images",
-  "정사각형 · 우측 목록": "Square · list on right",
-  "가로 · 우측 목록": "Landscape · list on right",
-  "스토리 · 우측 목록": "Story · list on right",
-  "긴 세로 · 목록 아래": "Long image · list below",
-  "탑스터 1장 + 목록 {{0}}장 · ZIP": "1 topster + {{0}} list images · ZIP",
-  "PNG {{0}}장을 ZIP으로 저장했습니다.": "Saved {{0}} PNG images in a ZIP."
+  "표지 + 정보": "Covers + details",
+  "표지가 16개 이상이면 스마트폰에서 우측 글씨가 작게 보일 수 있습니다.": "With 16 or more covers, the text on the right may look small on a phone.",
+  "단축 주소를 준비하지 못했습니다. 현재 탑스터는 유지됩니다.": "Could not prepare a short URL. Your topster is still available.",
+  "이미지 · HTML 구성": "Image · HTML content",
+  "정보 포함 HTML을 복사했습니다. 글쓰기의 HTML 모드에 붙여넣으세요.": "Copied HTML with details. Paste it in your post editor’s HTML mode.",
+  "표지만 있는 HTML을 복사했습니다. 글쓰기의 HTML 모드에 붙여넣으세요.": "Copied covers-only HTML. Paste it in your post editor’s HTML mode.",
+  "{{0}}개 앨범": "{{0}} albums",
+  "작업은 이 브라우저에 자동 저장됩니다. 완성본을 감상하면 단축 주소가 기본으로 표시되며, 기존 긴 링크도 자동으로 단축합니다. 저장소 연결에 실패해도 현재 탑스터는 유지되며 다시 시도할 수 있습니다.": "Your draft saves in this browser. Opening the completed topster gives it a short URL; existing long URLs shorten automatically too. If storage is unavailable, your collection remains available and you can retry.",
+  "완성본을 감상하거나 기존 긴 주소를 열거나 공유창을 열면 곡 ID·시작 시간·순서·배치와 앨범별 수록곡·앨범 이름을 Vercel Blob에 저장해 단축 주소를 만듭니다. 편집할 때마다 사본을 저장하지는 않습니다. 큰 앨범 탑스터는 편집 화면으로 이동할 때도 같은 저장소를 사용합니다. 자동 만료는 없습니다. 주소를 아는 누구나 탑스터를 열 수 있으며 수정본은 새 사본이 되고 이전 주소는 유지됩니다.": "Opening a completed topster, an existing long URL or the share panel saves track IDs, start times, order, layout, album tracks and album names in Vercel Blob to create a short URL. Editing does not save a server snapshot on every change. Large album collections use the same store when opening the editor. Snapshots do not expire automatically. Anyone with the URL can open them. Changes create a new snapshot and leave earlier URLs intact.",
+  "제목 정보 없음": "Title unavailable",
+  "제목 불러오는 중…": "Loading title…"
 }
