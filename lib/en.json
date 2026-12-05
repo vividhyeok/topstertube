@@ -394,5 +394,17 @@
   "앨범 단위로도 만들 수 있나요?": "Can I make an album topster?",
   "입력창 위에서 앨범을 선택하고 YouTube Music 앨범 또는 SoundCloud 플레이리스트 링크를 넣으세요. 링크 하나가 표지 한 장이 되며, 다음 링크는 기존 앨범 뒤에 추가됩니다. 표지를 옮기면 앨범 재생 순서가 바뀌고 수록곡 순서는 유지됩니다. 앨범 이름은 표지 편집에서 선택적으로 입력할 수 있습니다. 최대 49개 표지이며, 곡 모드에서는 기존처럼 개별 곡으로 가져옵니다.": "Choose Albums above the input and paste a YouTube Music album or SoundCloud playlist link. Each link becomes one cover; the next link is added after existing albums. Moving covers changes album playback order while keeping the tracks within each album in order. You can optionally name an album in cover settings. Use up to 49 covers, or choose Tracks to import individual songs as before.",
   "공유창을 열면 곡 ID·시작 시간·순서·배치와 앨범별 수록곡·앨범 이름을 Vercel Blob에 저장해 단축 주소를 만듭니다. 큰 앨범 탑스터는 감상·편집 화면으로 이동할 때도 긴 주소를 피하기 위해 같은 사본을 저장합니다. 자동 만료는 없습니다. 공유 주소를 아는 누구나 탑스터를 열 수 있으며, 수정본은 새 사본이 되고 이전 주소는 유지됩니다.": "Opening the share panel stores track IDs, start times, order, layout, album track lists, and album names in Vercel Blob to create a short URL. Large album topsters also save the same snapshot when moving between viewing and editing, to avoid oversized URLs. There is no automatic expiry. Anyone with the share URL can open it. Edits create a new snapshot and previous URLs remain available.",
-  "앨범별 수록곡·원본 목록 ID·앨범 이름도 초안에 포함됩니다. 큰 탑스터의 서버 연결이 실패하면 현재 탭의 임시 미리보기에 같은 데이터를 보관합니다. 음악 파일은 저장하지 않습니다.": "Drafts also include album track lists, source playlist IDs, and album names. If server storage is unavailable for a large topster, the current tab stores the same data for a temporary preview. Music files are never stored."
+  "앨범별 수록곡·원본 목록 ID·앨범 이름도 초안에 포함됩니다. 큰 탑스터의 서버 연결이 실패하면 현재 탭의 임시 미리보기에 같은 데이터를 보관합니다. 음악 파일은 저장하지 않습니다.": "Drafts also include album track lists, source playlist IDs, and album names. If server storage is unavailable for a large topster, the current tab stores the same data for a temporary preview. Music files are never stored.",
+  "HTML 코드를 복사했습니다. 블로그의 HTML 모드에 붙여넣으세요.": "Copied HTML code. Paste it into your blog’s HTML mode.",
+  "이미지 구성": "Image layout",
+  "표지만": "Covers only",
+  "표지 + 목록": "Covers + list",
+  "이미지 비율": "Image ratio",
+  "정사각형 · 1:1": "Square · 1:1",
+  "가로 · 1.91:1": "Landscape · 1.91:1",
+  "스토리 · 9:16": "Story · 9:16",
+  "블로그용 이미지 복사": "Copy image for blog",
+  "TopsterTube에서 전곡 듣기": "Play every track on TopsterTube.",
+  "이미지를 눌러 전곡 듣기": "Click the image to play every track",
+  "눌러서 들을 수 있는 이미지를 복사했습니다. 블로그 편집기에 붙여넣으세요.": "Copied a linked image. Paste it into your blog editor."
 }

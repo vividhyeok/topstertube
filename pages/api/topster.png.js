@@ -41,13 +41,13 @@ export default async function handler(req, res) {
     }
 }
 
-export async function renderTopsterImage(q) {
+export async function renderTopsterImage(q, { maxCell = 200 } = {}) {
         const { links, w, h, theme, composition } = decodeRequestQuery(q);
 
         validateLayout({ w, h, theme });
 
         let width, height;
-        let cellBase = clampInt(q.cell, 120, 400, w * h > 25 ? 240 : 360);
+        let cellBase = clampInt(q.cell, 120, Math.max(400, maxCell), w * h > 25 ? 240 : 360);
         let gap = clampInt(q.gap, 0, 60, 10);
         let bg = normalizeColorParam(q.bg) || "#121212";
 
@@ -55,13 +55,13 @@ export async function renderTopsterImage(q) {
 
         if (theme === "mosaic") {
             const mosaic = createMosaic(links.length, composition);
-            cellBase = clampInt(q.cell, 60, 200, 120);
+            cellBase = clampInt(q.cell, 60, Math.min(1200, maxCell), 120);
             width = height = mosaic.side * cellBase + (mosaic.side - 1) * gap;
             layoutCoords = mosaic.tiles.map(tile => ({ x: tile.x * (cellBase + gap), y: tile.y * (cellBase + gap), size: tile.size * cellBase + (tile.size - 1) * gap }));
         } else if (theme === "classic") {
             // "Classic 42" Hierarchy: 5x2 (Large), 6x2 (Medium), 10x2 (Small)
             // Lower default cellBase for classic to avoid timeouts (42 items is a lot)
-            cellBase = clampInt(q.cell, 80, 240, 120);
+            cellBase = clampInt(q.cell, 80, Math.max(240, maxCell), 120);
 
             const smallCell = cellBase;
             const totalWidth = 10 * smallCell + 9 * gap;
