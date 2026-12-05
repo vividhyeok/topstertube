@@ -406,5 +406,13 @@
   "블로그용 이미지 복사": "Copy image for blog",
   "TopsterTube에서 전곡 듣기": "Play every track on TopsterTube.",
   "이미지를 눌러 전곡 듣기": "Click the image to play every track",
-  "눌러서 들을 수 있는 이미지를 복사했습니다. 블로그 편집기에 붙여넣으세요.": "Copied a linked image. Paste it into your blog editor."
+  "눌러서 들을 수 있는 이미지를 복사했습니다. 블로그 편집기에 붙여넣으세요.": "Copied a linked image. Paste it into your blog editor.",
+  "이미지 형식": "Image format",
+  "모바일용 · 여러 장": "Mobile · multiple images",
+  "정사각형 · 우측 목록": "Square · list on right",
+  "가로 · 우측 목록": "Landscape · list on right",
+  "스토리 · 우측 목록": "Story · list on right",
+  "긴 세로 · 목록 아래": "Long image · list below",
+  "탑스터 1장 + 목록 {{0}}장 · ZIP": "1 topster + {{0}} list images · ZIP",
+  "PNG {{0}}장을 ZIP으로 저장했습니다.": "Saved {{0}} PNG images in a ZIP."
 }

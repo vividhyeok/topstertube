@@ -376,10 +376,11 @@ details[open] > .album-summary .album-chevron { transform: rotate(225deg); margi
 .export-options legend { padding: 0; margin-bottom: 10px; font-size: 15px; }
 .export-style { display: flex; gap: 8px; }
 .export-style button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px; font-size: 15px; white-space: nowrap; }
-.export-format { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 15px; margin-bottom: 16px; }
+.share-panel .export-format { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; margin-bottom: 16px; }
 .export-format select { width: 68%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #555; background: #222; color: #eee; font: inherit; }
 .share-panel .secondary-actions button:not(.icon-button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; font-size: 14px; }
 @media(max-width:850px) { .export-format select { font-size: 16px; } }
+.export-note { font-size: 14px; color: #aaa; margin: -6px 0 16px; }
 @media(max-width:850px) {
     .player-header .collection-count .album-track-count { display: block; margin: 2px 0 0; font-size: 12px; }
     .workspace-count { flex-wrap: wrap; }

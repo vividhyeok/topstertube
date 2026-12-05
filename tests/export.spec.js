@@ -61,7 +61,7 @@ test('share controls select image composition and ratio, and copy a playable ima
     releaseShortLink();
     await expect(page.getByLabel('단축 주소', { exact: true })).toHaveValue(/abcdefghijklmnop$/);
     await page.getByRole('button', { name: '표지 + 목록', exact: true }).click();
-    await page.getByLabel('이미지 비율', { exact: true }).selectOption('wide');
+    await page.getByLabel('이미지 형식', { exact: true }).selectOption('wide');
     await page.getByRole('button', { name: 'HTML 복사', exact: true }).click();
     const html = await page.evaluate(() => window.copiedImage);
     expect(html).toContain('<a href=');
@@ -94,5 +94,67 @@ test('share controls select image composition and ratio, and copy a playable ima
     await page.route('**/api/shorten', route => route.fulfill({ json: { path: '/s/abcdefghijklmnop' } }));
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Covers + list', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Image ratio', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Image format', { exact: true })).toBeVisible();
+});
+
+test('49-cover mobile bundle contains a gallery and seven readable list pages, with long-image alternative', async ({ request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Server-side export is independent of viewport.');
+    test.setTimeout(60000);
+    const covers = Array(49).fill('dQw4w9WgXcQ');
+    const album = 'v3:' + Buffer.from(JSON.stringify(['v1:m:' + covers.join('.'), covers.map((id, i) => [i, [id], `한글 앨범 ${i + 1}`, ''])])).toString('base64url');
+    const response = await request.post('/api/share-card?labels=1&layout=pages&bundle=1&lang=ko', { data: { payload: album } });
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/zip');
+    const { unzipSync } = require('fflate');
+    const files = unzipSync(await response.body());
+    expect(Object.keys(files)).toHaveLength(8);
+    for (const bytes of Object.values(files)) {
+        const png = Buffer.from(bytes);
+        expect(png.readUInt32BE(16)).toBe(1080);
+        expect(png.readUInt32BE(20)).toBe(1920);
+    }
+    const page = await request.post('/api/share-card?labels=1&layout=pages&page=7', { data: { payload: album } });
+    expect(page.status()).toBe(200);
+    const invalid = await request.post('/api/share-card?labels=1&layout=pages&page=8', { data: { payload: album } });
+    expect(invalid.status()).toBe(400);
+    const long = await request.post('/api/share-card?labels=1&layout=below', { data: { payload: album } });
+    expect(long.status()).toBe(200);
+    const bytes = await long.body();
+    expect(bytes.readUInt32BE(16)).toBe(1080);
+    expect(bytes.readUInt32BE(20)).toBeGreaterThan(9000);
+});
+
+test('image settings stay at two controls with device defaults and freely selectable layouts', async ({ page }, testInfo) => {
+    await page.route('https://noembed.com/**', route => route.fulfill({ json: { title: '노래', author_name: '가수' } }));
+    await page.route('**/api/shorten', route => route.fulfill({ json: { path: '/s/abcdefghijklmnop' } }));
+    await page.goto('/ko?d=' + payload);
+    await page.getByRole('button', { name: '공유', exact: true }).click();
+    await expect(page.locator('.share-panel select')).toHaveCount(1);
+    await page.getByRole('button', { name: '표지 + 목록', exact: true }).click();
+    const format = page.getByLabel('이미지 형식', { exact: true });
+    await expect(format).toHaveValue(testInfo.project.name === 'mobile' ? 'pages' : 'square');
+    await format.selectOption('pages');
+    await expect(page.getByText('탑스터 1장 + 목록 1장 · ZIP', { exact: true })).toBeVisible();
+    let releaseImage;
+    await page.route('**/api/share-card?**', async route => {
+        expect(new URL(route.request().url()).searchParams.get('bundle')).toBe('1');
+        await new Promise(resolve => { releaseImage = resolve; });
+        const { zipSync } = require('fflate');
+        await route.fulfill({ contentType: 'application/zip', body: Buffer.from(zipSync({ '01-topster.png': new Uint8Array([1]) })) });
+    });
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'PNG 저장', exact: true }).click();
+    await expect.poll(() => Boolean(releaseImage)).toBe(true);
+    await expect(page.getByRole('button', { name: 'PNG 저장', exact: true })).toBeDisabled();
+    releaseImage();
+    expect((await pending).suggestedFilename()).toBe('topstertube-mobile.zip');
+    await expect(page.getByText('PNG 2장을 ZIP으로 저장했습니다.', { exact: true })).toBeVisible();
+    await format.selectOption('below');
+    await format.selectOption('square');
+    await expect(page.locator('.share-panel select')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'PNG 저장', exact: true })).toBeEnabled();
+    for (const width of [320, 390, 430, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
 });
